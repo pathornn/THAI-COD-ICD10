@@ -19,7 +19,7 @@
 9. [รายละเอียดแต่ละโมดูล (M0–M8)](#9-รายละเอียดแต่ละโมดูล-m0m8)
 10. [ตารางผลการทดลอง](#10-ตารางผลการทดลอง)
 11. [แผนการทำงาน](#11-แผนการทำงาน)
-12. [โครงสร้าง repository](#12-โครงสร้าง-repository)
+12. [โครงสร้าง repository](#12-โครงสร้าง-repository) (รวม [รายการ notebook](#121-รายการ-notebook-ทั้งหมด))
 13. [การติดตั้งและการรัน](#13-การติดตั้งและการรัน)
 14. [ข้อควรระวังในการทดลอง](#14-ข้อควรระวังในการทดลอง)
 15. [ข้อจำกัด จริยธรรม และลิขสิทธิ์](#15-ข้อจำกัด-จริยธรรม-และลิขสิทธิ์)
@@ -307,6 +307,8 @@
 5. ติด label ตาม guideline (§6.3) และวัด κ (§6.4)
 6. ตัดข้อความใน gold ทั้งหมดออกจาก corpus ที่ใช้ทำ weak label / ฝึก embedding (ป้องกัน leakage)
 
+**Notebook:** `notebooks/00a_data_overview.ipynb` · `notebooks/00b_dictionary_build.ipynb` · `notebooks/00c_gold_sampling_split.ipynb` · `notebooks/00d_annotation_agreement.ipynb`
+
 สิ่งที่ต้องส่ง: `data/gold/{train,dev,test}.csv`, `docs/annotation_guideline.md`, รายงาน κ
 
 ---
@@ -339,6 +341,8 @@ preprocess(t: str) -> dict                   # รวมทุกขั้น �
 
 เคล็ดลับเรื่องเวลา: ตัดคำ 680k ข้อความครั้งเดียว แล้วบันทึกคอลัมน์ `tokens` ลง parquet
 
+**Notebook:** `notebooks/01a_preprocess_rules.ipynb` · `notebooks/01b_tokenizer_comparison.ipynb` · `notebooks/01c_tokenize_corpus.ipynb`
+
 สิ่งที่ต้องส่ง: `src/preprocess.py`, `data/lexicon/{spelling,abbrev}.csv`, `tests/test_preprocess.py` อย่างน้อย 8 กรณี (เครื่องหมายคำพูด, คำผิด, ตัวย่อ, hedge, แยก `จาก`, แยก `,`, ภาษาอังกฤษปน, ศัพท์แพทย์ยาวต้องไม่ถูกตัดผิด), ตารางเทียบ tokenizer 2 engine กับ 20 ข้อความ
 
 ---
@@ -356,7 +360,9 @@ preprocess(t: str) -> dict                   # รวมทุกขั้น �
 | 5. กลุ่มสาเหตุ | สัดส่วนโดยประมาณของอุบัติเหตุ / มะเร็ง / ติดเชื้อ / กลไกการตาย | คาดการณ์ class imbalance |
 | 6. Gold (หลังติด label) | การกระจาย chapter, จำนวนรหัส 3 หลักที่ไม่ซ้ำ, สัดส่วน ill-defined | class_weight, label space |
 
-สิ่งที่ต้องส่ง: `notebooks/02_eda.ipynb` กราฟอย่างน้อย 6 รูป และสรุป 5–8 ข้อว่าเจออะไร แต่ละข้อนำไปใช้ทำอะไรต่อ
+**Notebook:** `notebooks/02a_eda_corpus.ipynb` · `notebooks/02b_eda_dictionary_coverage.ipynb` · `notebooks/02c_eda_gold.ipynb`
+
+สิ่งที่ต้องส่ง: กราฟอย่างน้อย 6 รูป (รวมใน `02a`–`02c`) และสรุป 5–8 ข้อว่าเจออะไร แต่ละข้อนำไปใช้ทำอะไรต่อ
 
 ---
 
@@ -376,6 +382,8 @@ preprocess(t: str) -> dict                   # รวมทุกขั้น �
 **3.3 LM classifier แบบ generative**
 - ฝึก LM แยกตาม chapter (ใช้ weak label จาก M5) แล้วจัดข้อความเข้า chapter ที่ให้ log P สูงสุด รวมกับ prior
 - unigram = Multinomial NB → เทียบ bigram เพื่อดูว่าลำดับคำช่วยไหม
+
+**Notebook:** `notebooks/03a_char_lm_spelling.ipynb` · `notebooks/03b_word_lm_autocomplete.ipynb` · `notebooks/03c_lm_classifier.ipynb`
 
 สิ่งที่ต้องส่ง: ตาราง perplexity (n × smoothing), ตัวอย่างการแก้คำผิด 10 ตัวอย่าง, ตัวอย่างการเติมคำ 5 ตัวอย่าง, Macro-F1 ของ LM classifier
 
@@ -405,6 +413,8 @@ preprocess(t: str) -> dict                   # รวมทุกขั้น �
 - เทียบเอกสารฝั่งพจนานุกรม 3 แบบ: ไทยอย่างเดียว / อังกฤษอย่างเดียว / ไทย + อังกฤษ
 
 **การวัดผล:** Recall@1/5/10 และ MRR บน `gold_dev` (ระดับ 3 หลัก)
+
+**Notebook:** `notebooks/04a_dictionary_baselines.ipynb` · `notebooks/04b_word2vec_fasttext.ipynb` · `notebooks/04c_sentence_embedding_crosslingual.ipynb` · `notebooks/04d_retrieval_comparison.ipynb`
 
 สิ่งที่ต้องส่ง: ตาราง Recall@k ของ B0–B4 และ sentence model, ผล `most_similar` ของคำสำคัญ 5 คำ, รูป PCA/t-SNE, ตัวอย่างที่จับคู่ถูก/ผิด
 
@@ -439,6 +449,8 @@ preprocess(t: str) -> dict                   # รวมทุกขั้น �
 - ดูน้ำหนัก LR 20 คำแรกต่อ chapter ว่าสมเหตุสมผลไหม
 - สุ่มข้อความที่ทายผิด 50 ข้อความจาก `gold_dev` จัดหมวดสาเหตุ: คำผิด, ตัวย่อ, หลายภาวะเลือกผิด, กลไกการตาย, ข้อความถูกตัด, label ผิด
 
+**Notebook:** `notebooks/05a_weak_labeling.ipynb` · `notebooks/05b_ml_baselines.ipynb` · `notebooks/05c_learning_curve.ipynb` · `notebooks/05d_error_analysis.ipynb`
+
 สิ่งที่ต้องส่ง: precision/coverage ของ weak label, ผล E1–E7 ในตารางผล, learning curve, confusion matrix, ตาราง error 50 ข้อความ, `models/lr_tfidf.joblib`
 
 ---
@@ -456,6 +468,8 @@ preprocess(t: str) -> dict                   # รวมทุกขั้น �
 - `class_weight` + `EarlyStopping(monitor="val_loss", restore_best_weights=True)`
 - `maxlen` = เปอร์เซ็นไทล์ที่ 95 ของจำนวนโทเคน (จาก M2)
 - วาด learning curve ทุกโมเดล ชี้ epoch ที่เริ่ม overfit
+
+**Notebook:** `notebooks/06a_dl_dense_tfidf.ipynb` · `notebooks/06b_dl_embedding_pooling.ipynb`
 
 สิ่งที่ต้องส่ง: ผล D1–D4, learning curve 4 รูป, คำอธิบายว่า FastText init ช่วยไหม และช่วยมากขึ้นเมื่อข้อมูลฝึกน้อยลงหรือไม่
 
@@ -480,6 +494,8 @@ preprocess(t: str) -> dict                   # รวมทุกขั้น �
 
 **7.4 Sequence labeling (ไม่บังคับ)**
 - ติด tag segment บทบาท `immediate` / `underlying` ด้วย BiLSTM-CRF หรือ WangchanBERTa token classification จาก `ucod_span` ใน gold
+
+**Notebook:** `notebooks/07a_rnn_bilstm_gru.ipynb` · `notebooks/07b_wangchanberta_finetune.ipynb` · `notebooks/07c_retrieve_rerank.ipynb` · `notebooks/07d_ucod_sequence_labeling.ipynb`
 
 สิ่งที่ต้องส่ง: ผล S1–S4, WangchanBERTa, reranker ในตารางผล, ตารางเวลาฝึกและจำนวนพารามิเตอร์, ภาพ attention 3 ข้อความ (ถูก, ผิด, หลายภาวะ)
 
@@ -509,6 +525,8 @@ preprocess(t: str) -> dict                   # รวมทุกขั้น �
 | ตรวจคำ / เติมคำ | แก้คำผิดและแนะนำคำถัดไปขณะพิมพ์ | M3 |
 | Batch | อัปโหลด CSV → ดาวน์โหลดผลพร้อมรหัสและธงที่ต้องให้คนตรวจ | ทั้งหมด |
 
+**Notebook:** `notebooks/08a_ill_defined_detection.ipynb` · `notebooks/08b_ucod_selection.ipynb` · `notebooks/08c_selective_prediction.ipynb` · `notebooks/08d_final_test_evaluation.ipynb` · `notebooks/08e_app_demo.ipynb`
+
 สิ่งที่ต้องส่ง: `app/app.py` ที่รันได้, ภาพหน้าจอใน README, ผล 8.1–8.3
 
 ---
@@ -534,14 +552,14 @@ preprocess(t: str) -> dict                   # รวมทุกขั้น �
 
 ## 11. แผนการทำงาน
 
-| สัปดาห์ | งาน | Checkpoint |
-|---|---|---|
-| 1 | M0: เตรียมพจนานุกรม (เสร็จแล้ว), สุ่ม gold, เขียน guideline, เริ่มติด label · M1 เวอร์ชันแรก + tests | CP1: `preprocess.py` + tests + guideline |
-| 2 | ติด gold ต่อ + วัด κ · M2 EDA · อัปเดตพจนานุกรมคำผิด/ตัวย่อ | CP2: notebook EDA + รายงาน κ |
-| 3 | M3 LM · M4 retrieval B0–B4 + FastText + sentence embedding | CP3: perplexity, Recall@k, ผล zero-shot |
-| 4 | M5 weak label + E1–E7 + learning curve + error analysis · M6 D1–D4 | CP4: ตารางผล E, D |
-| 5 | M7 BiLSTM, WangchanBERTa, reranker บน Colab | CP5: ตารางผลครบ + attention |
-| 6 | M8 ill-defined, UCOD, selective prediction, แอป · **วัดผล test set ครั้งเดียว** · รายงาน + สไลด์ | ส่งงานสุดท้าย |
+| สัปดาห์ | งาน | Notebook ที่ต้องเสร็จ | Checkpoint |
+|---|---|---|---|
+| 1 | M0: เตรียมพจนานุกรม (เสร็จแล้ว), สุ่ม gold, เขียน guideline, เริ่มติด label · M1 เวอร์ชันแรก + tests | `00a`, `00b`, `00c`, `01a`, `01b` | CP1: `preprocess.py` + tests + guideline |
+| 2 | ติด gold ต่อ + วัด κ · M2 EDA · อัปเดตพจนานุกรมคำผิด/ตัวย่อ · ตัดคำทั้ง corpus | `00d`, `01c`, `02a`, `02b`, `02c` | CP2: notebook EDA + รายงาน κ |
+| 3 | M3 LM · M4 retrieval B0–B4 + FastText + sentence embedding | `03a`, `03b`, `04a`–`04d` | CP3: perplexity, Recall@k, ผล zero-shot |
+| 4 | M5 weak label + E1–E7 + learning curve + error analysis · M6 D1–D4 | `05a`, `03c`, `05b`–`05d`, `06a`, `06b` | CP4: ตารางผล E, D |
+| 5 | M7 BiLSTM, WangchanBERTa, reranker บน Colab | `07a`–`07d` | CP5: ตารางผลครบ + attention |
+| 6 | M8 ill-defined, UCOD, selective prediction, แอป · **วัดผล test set ครั้งเดียว** · รายงาน + สไลด์ | `08a`–`08e` | ส่งงานสุดท้าย |
 
 > การติด gold ใช้เวลามากที่สุด ให้เริ่มตั้งแต่สัปดาห์แรกและทำคู่ขนานกับโมดูลอื่น ลำดับ M1 → M2 ต้องมาก่อนเสมอ
 
@@ -563,11 +581,45 @@ thai-cod-icd10/
 │   ├── lexicon/                 # spelling.csv, abbrev.csv, synonyms.csv (commit ได้ เพราะสร้างเอง)
 │   ├── interim/                 # corpus.parquet (มีคอลัมน์ tokens)
 │   ├── weak/                    # weak_labels.parquet
-│   └── gold/                    # to_annotate.csv, train.csv, dev.csv, test.csv
+│   ├── gold/                    # to_annotate.csv, split_ids.csv, train.csv, dev.csv, test.csv
+│   └── sample/                  # batch_example.csv (ข้อความตัวอย่างสำหรับแอป)
 ├── docs/
 │   └── annotation_guideline.md
-├── notebooks/                   # 00_data_dictionary ... 08_app_eval.ipynb (1 notebook ต่อโมดูล)
+├── notebooks/                   # 1 โมดูลมีหลาย notebook (รายละเอียดในหัวข้อ 12.1)
+│   ├── 00a_data_overview.ipynb
+│   ├── 00b_dictionary_build.ipynb
+│   ├── 00c_gold_sampling_split.ipynb
+│   ├── 00d_annotation_agreement.ipynb
+│   ├── 01a_preprocess_rules.ipynb
+│   ├── 01b_tokenizer_comparison.ipynb
+│   ├── 01c_tokenize_corpus.ipynb
+│   ├── 02a_eda_corpus.ipynb
+│   ├── 02b_eda_dictionary_coverage.ipynb
+│   ├── 02c_eda_gold.ipynb
+│   ├── 03a_char_lm_spelling.ipynb
+│   ├── 03b_word_lm_autocomplete.ipynb
+│   ├── 03c_lm_classifier.ipynb
+│   ├── 04a_dictionary_baselines.ipynb
+│   ├── 04b_word2vec_fasttext.ipynb
+│   ├── 04c_sentence_embedding_crosslingual.ipynb
+│   ├── 04d_retrieval_comparison.ipynb
+│   ├── 05a_weak_labeling.ipynb
+│   ├── 05b_ml_baselines.ipynb
+│   ├── 05c_learning_curve.ipynb
+│   ├── 05d_error_analysis.ipynb
+│   ├── 06a_dl_dense_tfidf.ipynb
+│   ├── 06b_dl_embedding_pooling.ipynb
+│   ├── 07a_rnn_bilstm_gru.ipynb
+│   ├── 07b_wangchanberta_finetune.ipynb
+│   ├── 07c_retrieve_rerank.ipynb
+│   ├── 07d_ucod_sequence_labeling.ipynb
+│   ├── 08a_ill_defined_detection.ipynb
+│   ├── 08b_ucod_selection.ipynb
+│   ├── 08c_selective_prediction.ipynb
+│   ├── 08d_final_test_evaluation.ipynb
+│   └── 08e_app_demo.ipynb
 ├── src/
+│   ├── config.py                # path และ seed กลาง
 │   ├── prep_icd10tm.py          # M0
 │   ├── build_icd_dict.py        # M0
 │   ├── make_gold_sample.py      # M0
@@ -591,6 +643,115 @@ thai-cod-icd10/
 ├── requirements.txt             # ระบุเวอร์ชันทุกไลบรารี
 ├── .gitignore
 └── README.md
+```
+
+
+### 12.1 รายการ notebook ทั้งหมด
+
+**หลักการตั้งชื่อ:** `<เลขโมดูล><ลำดับ>_<สิ่งที่ทำ>.ipynb` — เลข 2 หลักแรกตรงกับโมดูล (00 = M0, 01 = M1, ...) ตัวอักษรต่อท้ายคือลำดับที่ต้องรัน
+
+**กติกาทุก notebook**
+- เซลล์แรก: ตั้ง seed (`42`), import ฟังก์ชันจาก `src/` (ห้ามเขียน preprocess ซ้ำใน notebook), กำหนด path จาก `src/config.py`
+- อ่านอินพุตจากไฟล์ที่ notebook ก่อนหน้าบันทึกไว้เท่านั้น และบันทึกเอาต์พุตเป็นไฟล์ (ไม่ส่งต่อตัวแปรข้าม notebook)
+- ผลตัวเลขทุกการทดลองต่อท้ายลง `reports/results.csv` ผ่าน `src/evaluate.py`
+- กราฟบันทึกที่ `reports/figures/<ชื่อ notebook>_<ชื่อกราฟ>.png`
+- **ห้ามโหลด `data/gold/test.csv`** ยกเว้นใน `08d_final_test_evaluation.ipynb`
+- เซลล์สุดท้าย: สรุปผล 3–5 บรรทัด ว่าเจออะไร และนำไปใช้ต่อที่ notebook ไหน
+
+#### M0: Data & Dictionary
+
+| Notebook | ทำอะไร | อินพุต | เอาต์พุต |
+|---|---|---|---|
+| `00a_data_overview.ipynb` | ตรวจ environment, อ่าน `gr_death_cut.xlsx`, ใส่ `id`, ตรวจความซ้ำ/ความยาว/เพดาน 60 ตัว | `data/raw/gr_death_cut.xlsx` | `data/interim/corpus.parquet` |
+| `00b_dictionary_build.ipynb` | เรียก `prep_icd10tm.py` + `build_icd_dict.py`, ตรวจจำนวนรหัสต่อ chapter, สัดส่วนชื่อไทยที่หายไป, ตัวอย่างรหัสสำคัญ (A17, R54, I50, V89, X70) | `data/raw/db10-tm2012 update 13112013.xlsx`, `data/raw/diagnosis.csv` | `data/dictionary/icd10tm_2012_clean.csv`, `icd10tm_th_en.csv`, `icd10tm_th_en_4char.csv` |
+| `00c_gold_sampling_split.ipynb` | สุ่ม 1,500 ข้อความ (`seed=42`), แบ่ง train 500 / dev 300 / test 700, เลือก 200 ข้อความสำหรับติดซ้ำ, ทำไฟล์ให้ติด label | `corpus.parquet` | `data/gold/to_annotate.csv`, `data/gold/split_ids.csv`, `data/gold/double_annotation_ids.csv` |
+| `00d_annotation_agreement.ipynb` | รวมผลติด label, ตรวจรหัสว่าอยู่ในพจนานุกรม, คำนวณ Cohen's κ (chapter / 3 หลัก), สรุปข้อความที่ไม่ตรงกันเพื่อตัดสิน | `data/gold/annotated_*.csv` | `data/gold/{train,dev,test}.csv`, `reports/kappa.csv` |
+
+#### M1: Preprocessing
+
+| Notebook | ทำอะไร | อินพุต | เอาต์พุต |
+|---|---|---|---|
+| `01a_preprocess_rules.ipynb` | พัฒนาและทดสอบกฎ clean / แก้คำผิด / ขยายตัวย่อ / hedge / แยกหลายสาเหตุ กับตัวอย่างจริง 200 ข้อความ ก่อนย้ายโค้ดไป `src/preprocess.py` | `corpus.parquet` (สุ่ม), `data/lexicon/*.csv` | `data/lexicon/spelling.csv`, `abbrev.csv` (เวอร์ชันแรก) |
+| `01b_tokenizer_comparison.ipynb` | เทียบ `newmm` (มี/ไม่มี custom dict จาก `name_th`) กับ engine อื่นอย่างน้อย 1 ตัว บน 20 ข้อความ, นับศัพท์แพทย์ที่ถูกตัดผิด, สรุปเลือก engine | `corpus.parquet`, `icd10tm_th_en.csv` | `reports/tokenizer_comparison.csv`, `data/lexicon/custom_dict.txt` |
+| `01c_tokenize_corpus.ipynb` | รัน `preprocess()` กับทั้ง 678,794 ข้อความ (ครั้งเดียว), บันทึก clean text / segments / tokens / flags, ตัดข้อความ gold ออกจาก corpus สำหรับฝึก | `corpus.parquet`, `data/gold/split_ids.csv` | `data/interim/corpus_tokens.parquet`, `data/interim/corpus_unlabeled.parquet` |
+
+#### M2: EDA
+
+| Notebook | ทำอะไร | อินพุต | เอาต์พุต |
+|---|---|---|---|
+| `02a_eda_corpus.ipynb` | EDA ขั้น 1–3 และ 5: ความยาว, คำ/bigram/trigram ที่พบบ่อย, word cloud, concordance ของ `จาก` / `ร่วมกับ` / `สันนิษฐาน`, สัดส่วนกลุ่มสาเหตุ, คำผิด/ตัวย่อที่พบบ่อย | `corpus_tokens.parquet` | กราฟ ≥ 4 รูป, รายการคำผิด/ตัวย่อเพิ่ม → อัปเดต `data/lexicon/` |
+| `02b_eda_dictionary_coverage.ipynb` | EDA ขั้น 4: % ตรงชื่อทางการ, % มีชื่อหมวดอยู่ข้างใน (ก่อน/หลัง preprocess), คำที่พบบ่อยแต่ไม่อยู่ในพจนานุกรม, กำหนด `maxlen` (P95 ของจำนวนโทเคน) | `corpus_tokens.parquet`, `icd10tm_th_en.csv` | `reports/dictionary_coverage.csv`, `data/lexicon/synonyms.csv` (เวอร์ชันแรก) |
+| `02c_eda_gold.ipynb` | EDA ขั้น 6 (หลังติด label): การกระจาย chapter และรหัส 3 หลัก, สัดส่วน ill-defined / uncodable / injury, สัดส่วนที่สาเหตุพื้นฐานอยู่หลัง `จาก` | `data/gold/train.csv`, `dev.csv` | กราฟ ≥ 2 รูป, ค่า `class_weight`, label space ของโจทย์ 3 หลัก |
+
+#### M3: Language Model
+
+| Notebook | ทำอะไร | อินพุต | เอาต์พุต |
+|---|---|---|---|
+| `03a_char_lm_spelling.ipynb` | ฝึก char n-gram (n = 3–5), หาคำผิดด้วย perplexity + edit distance, ประเมินกับคำผิดที่รู้คำตอบ 100 คู่ | `icd10tm_th_en.csv`, `corpus_unlabeled.parquet` | `models/char_lm.pkl`, `data/lexicon/spelling.csv` (อัปเดต), ตัวอย่างแก้คำผิด 10 ตัวอย่าง |
+| `03b_word_lm_autocomplete.ipynb` | ฝึก uni/bi/trigram, เทียบ Laplace กับ Kneser-Ney ด้วย perplexity บน dev, ฟังก์ชันเติมคำ, ข้อความที่ LM สร้าง 3 ประโยค | `corpus_unlabeled.parquet` | `models/word_lm.pkl`, ตาราง perplexity, ตัวอย่างเติมคำ 5 ตัวอย่าง |
+| `03c_lm_classifier.ipynb` | LM แยกตาม chapter (ฝึกบน weak label) → generative classifier, เทียบ unigram กับ bigram | `data/weak/weak_labels.parquet`, `data/gold/dev.csv` | ผล E7 ใน `results.csv` |
+
+> `03c` ต้องรันหลัง `05a` (ต้องใช้ weak label)
+
+#### M4: Representation & Retrieval
+
+| Notebook | ทำอะไร | อินพุต | เอาต์พุต |
+|---|---|---|---|
+| `04a_dictionary_baselines.ipynb` | B0 exact, B1 fuzzy, B2 TF-IDF char, B3 + preprocess เต็ม, B4 + คำพ้อง → Recall@1/5/10, MRR | `icd10tm_th_en_4char.csv`, `data/gold/dev.csv`, `data/lexicon/` | `models/tfidf_retriever.joblib`, ผล B0–B4 ใน `results.csv` |
+| `04b_word2vec_fasttext.ipynb` | ฝึก Word2Vec (Skip-gram / CBOW, window 2 / 5) และ FastText, `most_similar` คำสำคัญ 5 คำ, PCA/t-SNE 100 คำ, ดึงคำพ้อง/คำผิดเพิ่ม | `corpus_unlabeled.parquet` | `models/w2v.model`, `models/fasttext.model`, `data/lexicon/synonyms.csv` (อัปเดต) |
+| `04c_sentence_embedding_crosslingual.ipynb` | ทดลอง multilingual sentence model 2–3 ตัว, เอกสารพจนานุกรม 3 แบบ (ไทย / อังกฤษ / ไทย+อังกฤษ) → ตอบ RQ4 | `icd10tm_th_en_4char.csv`, `data/gold/dev.csv` | `models/dict_embeddings_<model>.npy`, ผลใน `results.csv` |
+| `04d_retrieval_comparison.ipynb` | รวมผล B0–B4 + W2V เฉลี่ย + sentence model เป็นตารางเดียว, ตัวอย่างที่จับคู่ถูก/ผิด, เลือก retriever ที่ใช้ต่อใน M5 และ M7 | `results.csv` | ตาราง Recall@k, `reports/figures/04d_*.png` |
+
+#### M5: Weak Supervision & ML
+
+| Notebook | ทำอะไร | อินพุต | เอาต์พุต |
+|---|---|---|---|
+| `05a_weak_labeling.ipynb` | กฎ keyword + retrieval ที่ผ่าน threshold (เลือกบน dev ให้ precision ≥ 90%), รวม label, วัด precision / coverage ของ weak label | `corpus_unlabeled.parquet`, `models/tfidf_retriever.joblib`, `data/gold/dev.csv` | `data/weak/weak_labels.parquet`, `reports/weak_label_quality.csv` |
+| `05b_ml_baselines.ipynb` | E1–E6 (NB, Complement NB, LR, Linear SVM, FastText + LR), cross-validation, GridSearch `C` | `weak_labels.parquet`, `data/gold/train.csv`, `dev.csv` | `models/lr_tfidf.joblib`, ผล E1–E6 ใน `results.csv` |
+| `05c_learning_curve.ipynb` | E4 ที่ gold 0 / 100 / 250 / 500 ทั้งมี/ไม่มี weak label → ตอบ RQ3 | เหมือน `05b` | กราฟ learning curve |
+| `05d_error_analysis.ipynb` | confusion matrix (chapter), น้ำหนัก LR 20 คำต่อ chapter, สุ่ม 50 ข้อความที่ผิดจัดหมวดสาเหตุ, ablation ของ preprocess (RQ2) | `models/lr_tfidf.joblib`, `data/gold/dev.csv` | `reports/error_analysis_dev.csv`, ตาราง ablation |
+
+#### M6: Deep Learning
+
+| Notebook | ทำอะไร | อินพุต | เอาต์พุต |
+|---|---|---|---|
+| `06a_dl_dense_tfidf.ipynb` | D1 Dense (ReLU + Dropout) บน TF-IDF, class_weight, EarlyStopping, learning curve | `weak_labels.parquet`, `gold/train.csv`, `dev.csv` | `models/d1_dense.keras`, ผล D1 |
+| `06b_dl_embedding_pooling.ipynb` | D2 Embedding + AvgPool, D3 + MaxPool, D4 FastText init (trainable False/True), ทดลองซ้ำที่ข้อมูลฝึก 10% | เหมือน `06a` + `models/fasttext.model` | `models/d4_*.keras`, ผล D2–D4, learning curve 3 รูป |
+
+#### M7: Sequence & Transformers
+
+| Notebook | ทำอะไร | อินพุต | เอาต์พุต |
+|---|---|---|---|
+| `07a_rnn_bilstm_gru.ipynb` | S1 BiLSTM, S2 BiGRU, S3 + FastText init, S4 BiLSTM + attention, ตารางเวลาฝึก/พารามิเตอร์, ภาพ attention 3 ข้อความ | `weak_labels.parquet`, `gold/train.csv`, `dev.csv` | `models/s4_attn.keras`, ผล S1–S4 |
+| `07b_wangchanberta_finetune.ipynb` | **(Colab GPU)** fine-tune WangchanBERTa 2 หัว (chapter / 3 หลัก), `max_length=64`, บันทึกจำนวนข้อมูลฝึกที่ใช้จริง | เหมือน `07a` (ข้อความ clean ไม่ใช่ tokens) | `models/wangchanberta_chapter/`, ผล BERT |
+| `07c_retrieve_rerank.ipynb` | ดึง 20 รหัสผู้สมัครจาก retriever ที่ดีที่สุด → reranker (cross-encoder), วัด Top-1/Top-5/MRR โดยเฉพาะรหัสหายาก | `models/tfidf_retriever.joblib` หรือ sentence model, `gold/train.csv`, `dev.csv` | `models/reranker/`, ผล RR |
+| `07d_ucod_sequence_labeling.ipynb` | **(ไม่บังคับ)** ติด tag segment `immediate` / `underlying` จาก `ucod_span` ด้วย BiLSTM-CRF หรือ token classification | `gold/train.csv`, `dev.csv` | `models/ucod_tagger/`, accuracy ของ span |
+
+#### M8: Ill-defined, UCOD, Evaluation, App
+
+| Notebook | ทำอะไร | อินพุต | เอาต์พุต |
+|---|---|---|---|
+| `08a_ill_defined_detection.ipynb` | binary classifier (LR + feature กลไกการตาย / hedge / ความยาว) เทียบกฎ keyword → ตอบ RQ5 | `gold/train.csv`, `dev.csv`, `corpus_tokens.parquet` | `models/ill_defined.joblib`, F1 บน dev, สัดส่วน ill-defined ใน corpus |
+| `08b_ucod_selection.ipynb` | กฎเลือกสาเหตุพื้นฐาน (`จาก` / `เนื่องจาก`, ตัดกลไกการตาย) เทียบ `07d`, วัด accuracy บน `ucod_span` | `gold/dev.csv`, `models/ucod_tagger/` | ผลใน `results.csv` |
+| `08c_selective_prediction.ipynb` | ตั้ง threshold ความมั่นใจของโมเดลที่ดีที่สุด, coverage–precision curve, หาจุด precision ≥ 95% → ตอบ RQ6 | โมเดลที่ดีที่สุดจาก M5–M7, `gold/dev.csv` | threshold ที่เลือก, กราฟ coverage–precision |
+| `08d_final_test_evaluation.ipynb` | **notebook เดียวที่เปิด `test.csv`** — รันโมเดลที่ผ่านการคัดเลือกทั้งหมดครั้งเดียว, 95% bootstrap CI, paired bootstrap / McNemar, ผลแยกตาม chapter (ตรวจความลำเอียง) | `data/gold/test.csv`, โมเดลที่เลือกแล้ว | คอลัมน์ Test ใน `results.csv`, `reports/figures/08d_*.png` |
+| `08e_app_demo.ipynb` | ทดสอบฟังก์ชันที่แอปเรียกใช้ (`predict`, `explain`, `search_dictionary`, `suggest_next`) กับข้อความตัวอย่าง, ทำไฟล์ batch ตัวอย่าง, เก็บภาพหน้าจอแอปสำหรับ README/สไลด์ | โมเดลทั้งหมด, `app/app.py` | `reports/figures/app_*.png`, `data/sample/batch_example.csv` |
+
+#### ลำดับการรัน
+
+```
+00a → 00b → 00c ──(ติด label)──▶ 00d
+          │
+          └──▶ 01a → 01b → 01c → 02a → 02b ─┐
+                                    00d → 02c ─┤
+                                              ▼
+              03a → 03b        04a → 04b → 04c → 04d
+                                              ▼
+                     05a → 03c, 05b → 05c → 05d
+                                              ▼
+                                 06a → 06b → 07a → 07b → 07c (→ 07d)
+                                              ▼
+                              08a → 08b → 08c → 08d → 08e
 ```
 
 ---
