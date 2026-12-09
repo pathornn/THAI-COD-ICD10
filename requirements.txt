@@ -1,0 +1,19 @@
+# 00_data_dictionary
+pandas>=2.1
+numpy>=1.26
+openpyxl>=3.1
+pyarrow>=14.0
+matplotlib>=3.8
+scikit-learn>=1.4
+jupyter
+
+# 01-08 (ติดตั้งเมื่อถึงโมดูลนั้น และระบุเวอร์ชันจริงก่อนส่งงาน)
+# pythainlp
+# rapidfuzz
+# gensim
+# nltk
+# sentence-transformers
+# transformers
+# torch
+# streamlit
+# pytest

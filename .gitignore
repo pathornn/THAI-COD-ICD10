@@ -1,0 +1,19 @@
+# ข้อมูลและพจนานุกรม: ห้าม commit (ลิขสิทธิ์ WHO/กระทรวงสาธารณสุข + ข้อมูลราชการ)
+data/*
+!data/lexicon/
+!data/sample/
+
+# โมเดลและผลลัพธ์ขนาดใหญ่
+models/
+reports/*.pdf
+
+# Python / Jupyter
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+.env
+
+# Office lock files
+~$*
