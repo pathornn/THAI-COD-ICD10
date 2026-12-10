@@ -1,0 +1,254 @@
+"""
+preprocess: ทำความสะอาดและเตรียมข้อความสาเหตุการตายภาษาไทย (M1)
+
+ทุกโมดูลต้องเรียกฟังก์ชันจากไฟล์นี้ เพื่อให้ข้อความถูกเตรียมเหมือนกันตั้งแต่ฝึกจนใช้งานจริง
+
+ลำดับขั้น (preprocess):
+    clean_text → normalize_medical (แก้คำผิด + ขยายตัวย่อ) → strip_reported → strip_hedge / filler
+    → split_causes (แยกหลายสาเหตุ + บทบาท) → tokenize
+
+พจนานุกรมอยู่ที่ lexicon/ ใน repo (spelling.csv, abbrev.csv, medical_words.txt)
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+from functools import lru_cache
+from pathlib import Path
+
+import pandas as pd
+from pythainlp.corpus import thai_stopwords, thai_words
+from pythainlp.tokenize import Tokenizer
+from pythainlp.util import normalize as th_normalize
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import config  # noqa: E402
+
+# --------------------------------------------------------------------------- #
+# รูปแบบคงที่
+# --------------------------------------------------------------------------- #
+ZERO_WIDTH = re.compile(r"[​-‏⁠﻿]")
+QUOTES = re.compile(r"[\"'“”‘’`´]")
+BRACKETS = re.compile(r"[()\[\]{}]")
+EDGE_PUNCT = re.compile(r"^[\s\-–—_*.,;:/\\|+=~]+|[\s\-–—_*.,;:/\\|+=~]+$")
+MULTI_SPACE = re.compile(r"\s+")
+THAI = re.compile(r"[ก-๙]")
+ENGLISH = re.compile(r"[A-Za-z]{2,}")
+
+# ข้อความที่ผู้แจ้ง (ไม่ใช่แพทย์) เป็นคนบอกสาเหตุ: ตัดวลีออก แต่เก็บธง is_reported
+REPORTED = re.compile(
+    r"(?:สาเหตุการตาย)?\s*(?:ตาม)?(?:ที่)?(?:ได้)?(?:รับแจ้ง|ทราบ)\s*จาก\s*(?:ผู้แจ้ง|ญาติ)(?:การตาย)?"
+    r"(?:\s*และ\s*\S+)?\s*(?:ว่า)?\s*(?:ตายด้วย|เสียชีวิตด้วย|ตายจาก|เสียชีวิตจาก)?\s*:?\s*"
+    r"|(?:ผู้แจ้ง|ญาติ)แจ้งว่า\s*"
+)
+
+# คำนำหน้าที่แสดงความไม่แน่ใจ (ตัดออก แต่เก็บธง is_hedged)
+HEDGE = re.compile(
+    r"^(?:ผู้ตาย|ผู้เสียชีวิต)?\s*(?:"
+    r"สันนิษฐาน(?:ว่า)?|น่าจะ(?:เป็น)?|คาดว่า(?:จะ)?(?:เป็น)?|สงสัย(?:ว่า)?(?:เป็น)?|อาจ(?:จะ)?(?:เป็น)?"
+    r")\s*"
+)
+# คำฟุ่มเฟือยที่หัว/ท้ายข้อความ (ไม่มีผลต่อรหัส)
+LEAD_FILLER = re.compile(r"^(?:ผู้ตาย|ผู้เสียชีวิต)?\s*(?:เสียชีวิต|ตาย)(?:ด้วย|จาก|เนื่องจาก|เพราะ|โดย)\s*")
+TRAIL_FILLER = re.compile(r"\s*(?:จน|ทำให้)?(?:เสียชีวิต|ถึงแก่ความตาย|ถึงแก่กรรม)\s*$")
+
+# ตัวเชื่อมเชิงเหตุ: "A <ตัวเชื่อม> B" → A เกิดจาก B (B ใกล้สาเหตุพื้นฐานกว่า)
+CAUSE_BACK = (r"อันเนื่องมาจาก|เนื่องมาจาก|เนื่องจาก|สาเหตุจาก|เป็นผลจาก|อันผลจาก|ผลจาก"
+              r"|ภายหลังจาก|หลังจาก|ตามหลัง|จาก|due to|secondary to")
+# ตัวเชื่อมย้อนทิศ: "A <ตัวเชื่อม> B" → A ทำให้เกิด B (A ใกล้สาเหตุพื้นฐานกว่า)
+CAUSE_FWD = r"ส่งผลให้|จนทำให้|จนเกิด|ทำให้เกิด|ทำให้"
+CAUSAL = re.compile(rf"\s*({CAUSE_BACK}|{CAUSE_FWD})\s*")
+FWD_SET = set(CAUSE_FWD.split("|"))
+# ตัวคั่นรายการ (ภาวะที่เกิดร่วมกัน)
+LIST_SEP = re.compile(r"\s*(?:,|，|;|\+|/|และ|ร่วมกับ|ร่วม|กับ(?=ภาวะ|โรค))\s*")
+
+# กลไกการตาย (mode of dying) และข้อความไม่ทราบสาเหตุ
+MECHANISM = re.compile(
+    r"หัวใจหยุดเต้น|หัวใจล้มเหลว|หัวใจวาย|หยุดหายใจ|หายใจล้มเหลว|ระบบหายใจล้มเหลว"
+    r"|ไหลเวียน(?:โลหิต)?ล้มเหลว|อวัยวะ(?:หลายระบบ)?ล้มเหลว|ช็อก|หัวใจและปอดล้มเหลว"
+)
+UNKNOWN = re.compile(r"ไม่ทราบ|ไม่ระบุ|ไม่แน่ชัด|ไม่ชัดเจน|ดูบันทึก|รอผล|รอชันสูตร")
+SENILITY = re.compile(r"ชราภาพ|ชรา|วัยชรา|แก่ชรา")
+
+# stopwords: ตัดคำทั่วไป แต่เก็บคำที่บอกโครงสร้างสาเหตุ/ความหมายทางการแพทย์
+KEEP_WORDS = {"จาก", "เนื่องจาก", "ไม่", "ร่วม", "ทำให้", "ใน", "หลัง", "มาก", "น้อย", "ระยะ", "ถูก"}
+STOPWORDS = frozenset(thai_stopwords()) - KEEP_WORDS
+
+
+# --------------------------------------------------------------------------- #
+# พจนานุกรม
+# --------------------------------------------------------------------------- #
+@lru_cache(maxsize=1)
+def load_lexicon(lex_dir: str | None = None) -> dict:
+    d = Path(lex_dir) if lex_dir else config.LEXICON
+    sp = pd.read_csv(d / "spelling.csv", dtype=str).fillna("")
+    ab = pd.read_csv(d / "abbrev.csv", dtype=str).fillna("")
+    words = [w.strip() for w in (d / "medical_words.txt").read_text(encoding="utf-8").splitlines() if w.strip()]
+    spelling = [(re.compile(p if r == "1" else re.escape(p)), rep)
+                for p, rep, r in zip(sp["pattern"], sp["replacement"], sp["is_regex"])]
+    abbrev = [(re.compile(p), rep) for p, rep in zip(ab["pattern"], ab["replacement"])]
+    return {"spelling": spelling, "abbrev": abbrev, "medical_words": words}
+
+
+@lru_cache(maxsize=4)
+def get_tokenizer(engine: str = "newmm", custom: bool = True) -> Tokenizer:
+    words = set(thai_words())
+    if custom:
+        words |= set(load_lexicon()["medical_words"])
+    return Tokenizer(custom_dict=words, engine=engine, keep_whitespace=False)
+
+
+# --------------------------------------------------------------------------- #
+# ขั้นตอนย่อย
+# --------------------------------------------------------------------------- #
+def clean_text(t: str) -> str:
+    """ลบอักขระที่ไม่ใช่เนื้อหา: zero-width, เครื่องหมายคำพูด, เครื่องหมายที่หัว/ท้าย, ช่องว่างซ้ำ
+    และ normalize ลำดับสระ/วรรณยุกต์ (เช่น เเ → แ)"""
+    t = "" if t is None else str(t)
+    t = ZERO_WIDTH.sub("", t)
+    t = QUOTES.sub(" ", t)
+    t = BRACKETS.sub(" ", t)   # วงเล็บมักมีรายละเอียดสาเหตุ → เก็บเนื้อหา ทิ้งแค่วงเล็บ
+    t = th_normalize(t)
+    t = MULTI_SPACE.sub(" ", t)
+    t = EDGE_PUNCT.sub("", t)
+    return t.strip()
+
+
+def fix_spelling(t: str) -> str:
+    for pat, rep in load_lexicon()["spelling"]:
+        t = pat.sub(rep, t)
+    return t
+
+
+def expand_abbrev(t: str) -> str:
+    for pat, rep in load_lexicon()["abbrev"]:
+        t = pat.sub(rep, t)
+    return t
+
+
+def normalize_medical(t: str) -> str:
+    """แก้คำสะกดผิด → ขยายตัวย่อ → lowercase ภาษาอังกฤษที่เหลือ"""
+    t = expand_abbrev(fix_spelling(t))
+    t = re.sub(r"[A-Za-z]+", lambda m: m.group(0).lower(), t)
+    return MULTI_SPACE.sub(" ", t).strip()
+
+
+def strip_reported(t: str) -> tuple[str, bool]:
+    """ตัดวลี "ได้รับแจ้งจากผู้แจ้งว่า ..." คืน (ข้อความ, เป็นข้อความจากผู้แจ้งหรือไม่)"""
+    new = REPORTED.sub(" ", t)
+    new = EDGE_PUNCT.sub("", MULTI_SPACE.sub(" ", new)).strip()
+    return new, new != t
+
+
+def strip_hedge(t: str) -> tuple[str, bool]:
+    """ตัดคำแสดงความไม่แน่ใจที่หัวข้อความ คืน (ข้อความ, เคยมี hedge หรือไม่)"""
+    new = HEDGE.sub("", t, count=1)
+    return new.strip(), new != t
+
+
+def strip_filler(t: str) -> str:
+    t = LEAD_FILLER.sub("", t, count=1)
+    t = TRAIL_FILLER.sub("", t, count=1)
+    return EDGE_PUNCT.sub("", t).strip()
+
+
+def split_causes(t: str) -> list[dict]:
+    """แยกข้อความเป็นภาวะย่อย พร้อมบทบาทในลำดับเหตุ
+
+    บทบาท:
+      immediate     ภาวะที่อยู่ปลายลำดับ (สาเหตุโดยตรงของการตาย)
+      intermediate  ภาวะกลางลำดับ
+      underlying    ภาวะต้นลำดับ (ผู้สมัครสาเหตุพื้นฐาน)
+      single        มีภาวะเดียว
+      listed        หลายภาวะแบบรายการ ไม่มีตัวเชื่อมเชิงเหตุ
+    """
+    if not t:
+        return []
+    tokens = CAUSAL.split(t)
+    parts, connectors = tokens[0::2], tokens[1::2]
+    # สร้างลำดับ immediate → underlying
+    chain = [parts[0]]
+    for conn, nxt in zip(connectors, parts[1:]):
+        if conn in FWD_SET:   # A ทำให้ B → B ใกล้การตายกว่า
+            chain.insert(0, nxt)
+        else:
+            chain.append(nxt)
+    chain = [p.strip() for p in chain if p and p.strip()]
+    if not chain:
+        return []
+
+    out = []
+    for k, part in enumerate(chain):
+        conds = [c.strip() for c in LIST_SEP.split(part) if c and c.strip()]
+        if len(chain) == 1:
+            role = "single" if len(conds) == 1 else "listed"
+        elif k == 0:
+            role = "immediate"
+        elif k == len(chain) - 1:
+            role = "underlying"
+        else:
+            role = "intermediate"
+        for c in conds:
+            out.append({"text": c, "role": role, "level": k})
+    return out
+
+
+def underlying_text(segments: list[dict], fallback: str = "") -> str:
+    """ข้อความผู้สมัครสาเหตุพื้นฐาน: ภาวะบทบาท underlying ถ้าไม่มีใช้ทั้งข้อความ"""
+    u = [s["text"] for s in segments if s["role"] == "underlying"]
+    return " ".join(u) if u else fallback
+
+
+def tokenize(t: str, remove_stop: bool = False, engine: str = "newmm", custom: bool = True) -> list[str]:
+    toks = [w for w in get_tokenizer(engine, custom).word_tokenize(t) if w.strip()]
+    if remove_stop:
+        toks = [w for w in toks if w not in STOPWORDS]
+    return toks
+
+
+# --------------------------------------------------------------------------- #
+# รวมทุกขั้น
+# --------------------------------------------------------------------------- #
+def preprocess(t: str, do_tokenize: bool = True) -> dict:
+    raw = "" if t is None else str(t)
+    clean = clean_text(raw)
+    spelled = fix_spelling(clean)
+    norm = normalize_medical(clean)
+    text, reported = strip_reported(norm)
+    text, hedged = strip_hedge(text)
+    text = strip_filler(text)
+    segs = split_causes(text)
+    under = underlying_text(segs, fallback=text)
+    out = {
+        "clean": clean,
+        "norm": norm,
+        "text": text,
+        "underlying": under,
+        "segments": segs,
+        "n_segments": len(segs),
+        "chain_len": (max(s["level"] for s in segs) + 1) if segs else 0,
+        "is_hedged": hedged,
+        "is_reported": reported,
+        "has_mechanism": bool(MECHANISM.search(text)),
+        "is_unknown": bool(UNKNOWN.search(text)),
+        "is_senility": bool(SENILITY.search(text)),
+        "has_english": bool(ENGLISH.search(clean)),
+        "changed_clean": clean != raw,
+        "changed_spelling": spelled != clean,
+        "changed_abbrev": norm != MULTI_SPACE.sub(" ", spelled).strip(),
+        "is_empty": text == "",
+    }
+    if do_tokenize:
+        out["tokens"] = tokenize(text)
+        out["tokens_underlying"] = tokenize(under)
+    return out
+
+
+def preprocess_series(s: pd.Series, do_tokenize: bool = True) -> pd.DataFrame:
+    """ใช้กับทั้ง corpus: คืน DataFrame หนึ่งแถวต่อข้อความ (segments เก็บเป็น list ของ dict)"""
+    rows = [preprocess(x, do_tokenize) for x in s.tolist()]
+    df = pd.DataFrame(rows, index=s.index)
+    if do_tokenize:
+        df["n_tokens"] = df["tokens"].str.len()
+    return df

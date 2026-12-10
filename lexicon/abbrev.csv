@@ -1,0 +1,17 @@
+pattern,replacement,note
+รถ\s*จ\.?\s*ย\.?\s*ย\.?|รถ\s*จย\.?|ร\.?จ\.?ย\.?|จ\.ย\.ย\.?|จยย\.?|จย\.,รถจักรยานยนต์,motorcycle
+ร\.พ\.|รพ\.,โรงพยาบาล,hospital
+(?<![A-Za-z])(?:CA|Ca|ca)(?![A-Za-z]),มะเร็ง,carcinoma
+(?<![A-Za-z])DM(?![A-Za-z]),เบาหวาน,diabetes mellitus
+(?<![A-Za-z])HT(?![A-Za-z]),ความดันโลหิตสูง,hypertension
+(?<![A-Za-z])CKD(?![A-Za-z]),ไตวายเรื้อรัง,chronic kidney disease
+(?<![A-Za-z])ESRD(?![A-Za-z]),ไตวายระยะสุดท้าย,end-stage renal disease
+(?<![A-Za-z])MI(?![A-Za-z]),กล้ามเนื้อหัวใจตายเฉียบพลัน,myocardial infarction
+(?<![A-Za-z])COPD(?![A-Za-z]),ปอดอุดกั้นเรื้อรัง,COPD
+(?<![A-Za-z])(?:HIV|H\.I\.V\.?)(?![A-Za-z]),เอชไอวี,HIV
+(?<![A-Za-z])AIDS(?![A-Za-z]),เอดส์,AIDS
+(?<![A-Za-z])TB(?![A-Za-z]),วัณโรค,tuberculosis
+(?<![A-Za-z])CVA(?![A-Za-z]),โรคหลอดเลือดสมอง,cerebrovascular accident
+(?<![A-Za-z])SLE(?![A-Za-z]),ลูปัส,systemic lupus erythematosus
+(?<![A-Za-z])[Cc][Oo][Vv][Ii][Dd](?:\s*-?\s*19)?(?![A-Za-z]),โควิด-19,COVID-19
+(?<![A-Za-z])[Ss]epsis(?![A-Za-z]),ติดเชื้อในกระแสเลือด,sepsis

@@ -1,0 +1,96 @@
+"""ทดสอบ src/preprocess.py  รัน: pytest tests/"""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from preprocess import (clean_text, normalize_medical, preprocess,  # noqa: E402
+                        split_causes, strip_hedge, strip_reported, tokenize)
+
+
+def test_clean_quotes_and_dashes():
+    assert clean_text('" จมน้ำ "') == "จมน้ำ"
+    assert clean_text("- ตับแตกจากอุบัติเหตุจราจร -") == "ตับแตกจากอุบัติเหตุจราจร"
+
+
+def test_clean_double_sara_e():
+    assert clean_text("เเผลกดทับ") == "แผลกดทับ"
+
+
+def test_spelling():
+    assert normalize_medical("เสียเลือดที่ศรีษะ") == "เสียเลือดที่ศีรษะ"
+    assert normalize_medical("ช๊อคจากเสียเลือด") == "ช็อกจากเสียเลือด"
+    assert normalize_medical("เกลือแร่เสียสมดุลย์") == "เกลือแร่เสียสมดุล"
+
+
+def test_spelling_does_not_touch_correct_words():
+    assert normalize_medical("อุบัติเหตุจราจร") == "อุบัติเหตุจราจร"
+    assert normalize_medical("ผูกคอด้วยเชือก") == "ผูกคอด้วยเชือก"
+    assert normalize_medical("มะเร็งปอด") == "มะเร็งปอด"
+
+
+def test_abbrev():
+    assert "รถจักรยานยนต์" in normalize_medical("อุบัติเหตุ รจย เฉี่ยวชน")
+    assert normalize_medical("CA ปอด") == "มะเร็ง ปอด"
+    assert "เอชไอวี" in normalize_medical("ติดเชื้อ HIV")
+
+
+def test_english_lowercase():
+    assert normalize_medical("Pneumonia") == "pneumonia"
+
+
+def test_hedge():
+    text, hedged = strip_hedge("สันนิษฐานว่าหัวใจล้มเหลว")
+    assert hedged and text == "หัวใจล้มเหลว"
+    assert strip_hedge("หัวใจล้มเหลว") == ("หัวใจล้มเหลว", False)
+
+
+def test_split_jaak():
+    segs = split_causes("ภาวะหัวใจวายจากไตวาย")
+    assert [(s["text"], s["role"]) for s in segs] == [("ภาวะหัวใจวาย", "immediate"), ("ไตวาย", "underlying")]
+
+
+def test_split_chain_three():
+    segs = split_causes("ติดเชื้อในกระแสเลือดจากแผลกดทับจากอัมพาต")
+    assert [s["role"] for s in segs] == ["immediate", "intermediate", "underlying"]
+
+
+def test_split_forward_connector():
+    segs = split_causes("เบาหวานทำให้ไตวาย")
+    assert {s["text"]: s["role"] for s in segs} == {"ไตวาย": "immediate", "เบาหวาน": "underlying"}
+
+
+def test_split_list():
+    segs = split_causes("ปอดอักเสบ, ไตวาย")
+    assert [s["role"] for s in segs] == ["listed", "listed"]
+
+
+def test_preprocess_end_to_end():
+    r = preprocess("สันนิษฐานว่าเสียชีวิตจากปอดติดเชื้อรุนแรง")
+    assert r["is_hedged"] and r["text"] == "ปอดติดเชื้อรุนแรง"
+    r = preprocess("ช๊อคจาก CA ปอด")
+    assert r["underlying"] == "มะเร็ง ปอด" and r["has_mechanism"]
+
+
+def test_tokenize_keeps_medical_terms():
+    assert "ติดเชื้อ" in tokenize("ปอดติดเชื้อในกระแสเลือด") or "ปอดติดเชื้อ" in tokenize("ปอดติดเชื้อในกระแสเลือด")
+    assert "ช็อก" in tokenize("ช็อกจากเสียเลือด")
+    assert "รถจักรยานยนต์" in tokenize("อุบัติเหตุรถจักรยานยนต์")
+
+
+def test_stopwords_keep_causal_words():
+    toks = tokenize("หัวใจวายจากไตวาย", remove_stop=True)
+    assert "จาก" in toks
+
+
+def test_brackets_keep_content():
+    assert clean_text("ฆ่าตัวตาย( กินยาฆ่าแมลง)") == "ฆ่าตัวตาย กินยาฆ่าแมลง"
+    assert clean_text("กินสารพิษ (ด่าง)") == "กินสารพิษ ด่าง"
+
+
+def test_reported_phrase():
+    text, rep = strip_reported("ได้รับแจ้งจากผู้แจ้งว่า ไตวายจากความดันโลหิตสูง")
+    assert rep and text == "ไตวายจากความดันโลหิตสูง"
+    r = preprocess('ที่ได้รับแจ้งจากผู้แจ้ง"มะเร็งลำไส้ใหญ่"')
+    assert r["is_reported"] and r["text"] == "มะเร็งลำไส้ใหญ่" and r["n_segments"] == 1
