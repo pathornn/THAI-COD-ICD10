@@ -9,6 +9,7 @@ jupyter
 pythainlp>=5.0
 rapidfuzz>=3.0
 pytest>=8.0
+wordcloud>=1.9   # 02_eda
 
 # 01-08 (ติดตั้งเมื่อถึงโมดูลนั้น และระบุเวอร์ชันจริงก่อนส่งงาน)
 # gensim
