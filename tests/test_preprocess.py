@@ -134,3 +134,18 @@ def test_new_spelling_rules():
 def test_jaakaan_typo():
     segs = split_causes(normalize_medical("กรวยไตอักเสบจาการติดเชื้อ"))
     assert [s["text"] for s in segs] == ["กรวยไตอักเสบ", "การติดเชื้อ"]
+
+
+def test_spatial_always_places():
+    # กริยาอื่นนอกจาก "ตก" + สถานที่ที่ไม่มีทางเป็นโรค → ไม่แยก
+    for t in ["ฆ่าตัวตายโดยการกระโดดจากที่สูง", "อุบัติเหตุจากที่สูง", "คกจากที่สูง", "ตกกระแทรกจากที่สูง"]:
+        assert [s["role"] for s in split_causes(t)] == ["single"], t
+    segs = split_causes("กระดูกคอหักจากการกระแทกจากที่สูง")
+    assert segs[-1]["text"] == "การกระแทกจากที่สูง"
+
+
+def test_falling_object_is_causal():
+    # ต้นไม้ล้มทับ = สาเหตุจริง ต้องแยก
+    segs = split_causes("ศีรษะได้รับบาดเจ็บอย่างรุนแรงจากต้นไม้ล้มทับ")
+    assert [s["text"] for s in segs] == ["ศีรษะได้รับบาดเจ็บอย่างรุนแรง", "ต้นไม้ล้มทับ"]
+    assert [s["role"] for s in split_causes("กระโดดลงมาจากตึก")] == ["single"]
