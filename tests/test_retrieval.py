@@ -45,3 +45,9 @@ def test_tfidf_retriever_and_coding_rules():
     assert tf.search(["จมน้ำตาย"], 1)[0][0][0] == "W749"
     ranked = R.coding_rules(["หายใจลำบาก"], [[("P220", 1.0), ("J189", 0.8)]], poq_penalty=0.5)
     assert ranked[0][0][0] == "J189"
+
+
+def test_external_cause_regex_ignores_taek_and_failure():
+    assert not R.EXTERNAL.search("ระบบหายใจล้มเหลว")
+    assert not R.EXTERNAL.search("เส้นเลือดในสมองแตก")
+    assert R.EXTERNAL.search("ตกจากที่สูง") and R.EXTERNAL.search("หกล้ม")

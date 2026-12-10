@@ -110,8 +110,11 @@ class TfidfRetriever:
         Q = self.vec.transform(list(queries))
         return (Q @ self.D.T).toarray()
 
-    def search(self, queries, k: int = 20) -> list[list[tuple[str, float]]]:
-        return topk(self.scores(queries), self.codes, k)
+    def search(self, queries, k: int = 20, batch: int = 2000) -> list[list[tuple[str, float]]]:
+        queries, out = list(queries), []
+        for i in range(0, len(queries), batch):        # ทีละชุด กันหน่วยความจำ (คะแนนเป็น matrix หนาแน่น)
+            out += topk(self.scores(queries[i:i + batch]).astype(np.float32), self.codes, k)
+        return out
 
 
 def topk(S: np.ndarray, codes, k: int = 20):
@@ -204,7 +207,7 @@ def evaluate(gold3, ranked3, gold_ch=None, code2ch=None) -> dict:
 # ---------------------------------------------------------------------- #
 # กฎการให้รหัส (B5) และตัวค้นหาสำเร็จรูป
 # ---------------------------------------------------------------------- #
-EXTERNAL = re.compile(r"อุบัติเหตุ|จราจร|รถ|ชน|ตก|ล้ม|จมน้ำ|ไฟฟ้า|ยิง|กระสุน|แทง|ทำร้าย|ผูกคอ|แขวนคอ|ฆ่าตัวตาย|สารพิษ|ยาฆ่า"
+EXTERNAL = re.compile(r"อุบัติเหตุ|จราจร|รถ|ชน|(?<!แ)ตก|ล้ม(?!เหลว)|จมน้ำ|ไฟฟ้า|ยิง|กระสุน|แทง|ทำร้าย|ผูกคอ|แขวนคอ|ฆ่าตัวตาย|สารพิษ|ยาฆ่า"
                       r"|ถูก|สำลัก|ของแข็ง|ไฟไหม้|ระเบิด|งูกัด|สุนัขกัด|ทับ")
 PERINATAL = re.compile(r"ทารก|คลอด|แรกเกิด|ครรภ์|มารดา|ตั้งครรภ์|แท้ง|กำเนิด")
 
