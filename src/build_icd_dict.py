@@ -26,6 +26,41 @@ def _norm(s: pd.Series) -> pd.Series:
     return s.fillna("").astype(str).str.replace(r"\s+", " ", regex=True).str.strip()
 
 
+# ---------------------------------------------------------------------- #
+# แก้ชื่อไทยในพจนานุกรม (คำผิดในต้นฉบับ + รหัสที่ไม่มีชื่อไทย)  เรียกซ้ำได้ (idempotent)
+# ---------------------------------------------------------------------- #
+TH_FIX = [  # (regex, แทนด้วย) พบจากการตัดคำชื่อโรคแล้วดูคำนอกพจนานุกรม (04)
+    (r"ที่ี่", "ที่"), (r"อุบัติหตุ|อุบัติเตหุ|อบัติเหตุ", "อุบัติเหตุ"), (r"อปกรณ์", "อุปกรณ์"),
+    (r"เดยวกัน", "เดียวกัน"), (r"ขึน(?=หรือ)", "ขึ้น"), (r"การล้อม(?=(?:อื่น)?บนพื้น)", "การล้ม"),
+    (r"ผิด่จังหวะ", "ผิดจังหวะ"),
+]
+TH_FILL = {  # รหัสที่ใช้บ่อยในสาเหตุการตายแต่ไม่มีชื่อไทยในต้นฉบับ
+    "U07": "รหัสสำหรับใช้ฉุกเฉิน (โรคติดเชื้อไวรัสโคโรนา 2019)",
+    "U071": "โรคติดเชื้อไวรัสโคโรนา 2019 (โควิด-19) ตรวจพบเชื้อ",
+    "U072": "โรคติดเชื้อไวรัสโคโรนา 2019 (โควิด-19) ไม่พบเชื้อ วินิจฉัยทางคลินิก",
+}
+
+
+def apply_fixes(df: pd.DataFrame) -> pd.DataFrame:
+    """แก้คำผิดในชื่อไทยและเติมชื่อที่หาย (ใช้ทั้งตอน build และตอนโหลดใน notebook)"""
+    df = df.copy()
+    for col in ("name_th", "code3_th"):
+        if col in df:
+            s = df[col].fillna("").astype(str)
+            for pat, rep in TH_FIX:
+                s = s.str.replace(pat, rep, regex=True)
+            df[col] = s
+    for code, name in TH_FILL.items():
+        m = df["code"] == code
+        df.loc[m & (df["name_th"] == ""), "name_th"] = name
+    if "code3_th" in df:
+        m3 = df["code3"].isin(TH_FILL) & (df["code3_th"] == "")
+        df.loc[m3, "code3_th"] = df.loc[m3, "code3"].map(TH_FILL)
+    if "th_missing" in df:
+        df["th_missing"] = df["name_th"] == ""
+    return df
+
+
 def build(diag=config.RAW_43F, thcc=config.DICT_THCC,
           out_full=config.DICT_FULL, out_4=config.DICT_4CHAR):
     f = pd.read_csv(diag, dtype=str, encoding="utf-8-sig")
@@ -56,7 +91,7 @@ def build(diag=config.RAW_43F, thcc=config.DICT_THCC,
     cols = ["code", "code_dot", "code3", "code4", "chapter", "chapter_title",
             "name_th", "name_en", "code3_th", "code3_en",
             "is_heading", "ill_defined", "th_missing", "in_thcc2012"]
-    f = f[cols].sort_values("code").reset_index(drop=True)
+    f = apply_fixes(f[cols].sort_values("code").reset_index(drop=True))
     f4 = f[f["code"].str.len() <= 4].reset_index(drop=True)
 
     Path(out_full).parent.mkdir(parents=True, exist_ok=True)
