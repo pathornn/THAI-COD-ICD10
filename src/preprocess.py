@@ -12,6 +12,8 @@ preprocess: ทำความสะอาดและเตรียมข้�
 v1.3: แยกรหัส ICD ที่ฝังในข้อความออกเป็น embedded_code, เพิ่มกฎคำผิด 60+ กฎจาก EDA (02),
       ธง has_history, is_unknown รวม "ไม่ปรากฏ", ตารางคำพ้อง (synonyms.csv) สำหรับจับคู่กับพจนานุกรม ICD
       → to_dict_terms(), dict_key(), คอลัมน์ underlying_dict_key
+v1.4: เพิ่มคู่คำผิด 132 คู่ที่ LM (03) ค้นพบ + กฎ regex 10 กฎ, ศัพท์แพทย์ใน custom dict (เช่น ช่องอก ที่เคยถูกตัดเป็น ช่อ+งอก),
+      คำพ้องสำหรับ key ที่เหลือคำเดียว (จราจร, สุรา), ตัดคำบอกความรุนแรง (รุนแรง, มาก) ก่อนจับคู่กับพจนานุกรม
 """
 
 from __future__ import annotations
@@ -30,7 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import config  # noqa: E402
 
 # เปลี่ยนเลขนี้ทุกครั้งที่แก้กฎ preprocessing → notebook 01 จะรันทั้ง corpus ใหม่ให้อัตโนมัติ
-VERSION = "1.3"
+VERSION = "1.4"
 
 # --------------------------------------------------------------------------- #
 # รูปแบบคงที่
@@ -110,6 +112,8 @@ EMBEDDED_CODE = re.compile(
 DICT_BOILER = re.compile(
     r"สถานที่ไม่ระบุรายละเอียด|(?:แบบ)?อื่น(?:\s*และ)?\s*ที่ไม่ระบุรายละเอียด|ที่ไม่ระบุ(?:รายละเอียด|ชนิด(?:เซลล์)?|ตำแหน่ง|บริเวณของร่างกาย)?"
     r"|ไม่ระบุ(?:รายละเอียด|ชนิด|ตำแหน่ง|ระดับ|ส่วน|เชื้อต้นเหตุ)|มิได้จำแนกไว้ที่ใด|ไม่มีภาวะแทรกซ้อน|ไม่ว่าผู้ใด")
+# คำบอกความรุนแรงไม่เปลี่ยนรหัส ICD → ตัดก่อนจับคู่ (เก็บ เฉียบพลัน / เรื้อรัง ไว้ เพราะเปลี่ยนรหัส เช่น N17 กับ N18)
+SEVERITY = re.compile(r"(?:อย่าง|ขั้น|ระดับ|ชนิด)?รุนแรง(?:มาก)?|สาหัส|(?:ปริมาณ|จำนวน)มาก|มาก$")
 DICT_FIX = [(re.compile(r"การล้อม(?=บนพื้น)"), "การล้ม")]   # คำผิดในพจนานุกรมเอง (W01)
 SENILITY = re.compile(r"ชราภาพ|ชรา|วัยชรา|แก่ชรา")
 
@@ -212,7 +216,9 @@ def dict_key(name: str) -> str:
 
 
 def _dict_side(t: str) -> str:
-    return make_key(to_dict_terms(DICT_BOILER.sub(" ", t)))
+    t = DICT_BOILER.sub(" ", t)
+    t = SEVERITY.sub(" ", MULTI_SPACE.sub(" ", t).strip())
+    return make_key(to_dict_terms(MULTI_SPACE.sub(" ", t).strip()))
 
 
 def strip_reported(t: str) -> tuple[str, bool]:

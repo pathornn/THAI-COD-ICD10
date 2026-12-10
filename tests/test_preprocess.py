@@ -191,3 +191,36 @@ def test_synonyms_and_dict_key_meet():
     assert preprocess("หัวใจวาย")["underlying_dict_key"] == dict_key("หัวใจล้มเหลว ไม่ระบุรายละเอียด")
     assert preprocess("ติดเชื้อในกระแสโลหิต")["underlying_dict_key"] == dict_key("การติดเชื้อในกระแสเลือด ไม่ระบุชนิด")
     assert preprocess("ภาวะชราภาพ")["underlying_dict_key"] == dict_key("วัยชรา")
+
+
+# ---------------- v1.4 ----------------
+def test_v14_lm_discovered_typos():
+    assert normalize_medical("ไขมันในเสันเลือด") == "ไขมันในเส้นเลือด"
+    assert normalize_medical("กระเพาะอาหารอักเสษ") == "กระเพาะอาหารอักเสบ"
+    assert normalize_medical("ภาวะหัวใขล้มเหลว") == "ภาวะหัวใจล้มเหลว"
+    assert preprocess("กล้ามเนื้อหัวใจขาดเลือดเเฉียบพลัน")["text"] == "กล้ามเนื้อหัวใจขาดเลือดเฉียบพลัน"
+    assert normalize_medical("ระบบไหลเวียและหายใจล้มเหลว") == "ระบบไหลเวียนและหายใจล้มเหลว"
+
+
+def test_v14_regex_rules_keep_valid_words():
+    for w in ["ไหลเวียน", "โลหิต", "ทำให้", "ทำใหญ่", "รถยนต์", "อากาศ", "อวกาศ", "ติดเชื้อ"]:
+        assert normalize_medical(w) == w
+
+
+def test_v14_tokenize_chest_cavity():
+    assert "ช่องอก" in tokenize("เลือดออกในช่องอกและช่องท้อง")
+
+
+def test_v14_dict_key_ignores_severity():
+    assert dict_key("ปอดบวม ไม่ระบุรายละเอียด") == preprocess("ปอดอักเสบรุนแรง")["underlying_dict_key"]
+    assert preprocess("ไตวายเฉียบพลัน")["underlying_dict_key"] != preprocess("ไตวายเรื้อรัง")["underlying_dict_key"]
+
+
+def test_v14_regex_rules_do_not_glue_letters():
+    assert normalize_medical("เลือดออกใต้เหยื่อหุ้มสมอง") == "เลือดออกใต้เยื่อหุ้มสมอง"
+    assert normalize_medical("ติดเชื้นในระบบทางเดินปัสสาวะ") == "ติดเชื้อในระบบทางเดินปัสสาวะ"
+    assert normalize_medical("ทำใหม่") == "ทำใหม่"
+    assert "รถยนต์ร" not in normalize_medical("อุบัติเหตุทางรถยนตร")
+    assert normalize_medical("ความดันโลหิ่ต่ำ") != "ความดันโลหิต่ต่ำ"
+    assert normalize_medical("แรงจนทำใหัระบบ") == "แรงจนทำให้ระบบ"
+    assert normalize_medical("ติดเชื้อฉวยโอกาศ").endswith("โอกาศ")
