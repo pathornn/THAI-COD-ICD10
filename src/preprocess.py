@@ -25,6 +25,9 @@ from pythainlp.util import normalize as th_normalize
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import config  # noqa: E402
 
+# เปลี่ยนเลขนี้ทุกครั้งที่แก้กฎ preprocessing → notebook 01 จะรันทั้ง corpus ใหม่ให้อัตโนมัติ
+VERSION = "1.1"
+
 # --------------------------------------------------------------------------- #
 # รูปแบบคงที่
 # --------------------------------------------------------------------------- #
@@ -60,6 +63,24 @@ CAUSE_BACK = (r"อันเนื่องมาจาก|เนื่องม
 CAUSE_FWD = r"ส่งผลให้|จนทำให้|จนเกิด|ทำให้เกิด|ทำให้"
 CAUSAL = re.compile(rf"\s*({CAUSE_BACK}|{CAUSE_FWD})\s*")
 FWD_SET = set(CAUSE_FWD.split("|"))
+
+# "จาก" เชิงสถานที่ (from) ไม่ใช่เชิงเหตุ: ตกจากที่สูง, พลัดตกจากรถ, เลือดออกจากจมูก
+SPATIAL_PLACES = (r"ที่|ต้น|หลังคา|ท้ายรถ|รถ|อาคาร|ตึก|บันได|เตียง|นั่งร้าน|สะพาน|ชั้น|ระเบียง|เสา|เก้าอี้|เปล"
+                  r"|หน้าผา|ภูเขา|เขา|บ้าน|เรือ|จักรยาน|มอเตอร์ไซค์|เครื่อง|ปั้นจั่น|บ่อ|คาน|ตลิ่ง|กำแพง|รั้ว"
+                  r"|หน้าต่าง|โครง|ลิฟต์|หลัง|ยอด|ปลาย|เนิน|ถัง|รถไฟ|ราว|แคร่|ห้าง|ป้าย|ทาง"
+                  r"|จมูก|ปาก|หู|ทวาร|ช่องคลอด|แผล|ตา|ร่างกาย|ทางเดินอาหาร|กระเพาะ|ลำไส้|ปอด")
+SPATIAL_FROM = re.compile(
+    rf"((?:พลัด|ลื่น|ล้ม)?(?:ตก|หล่น|ร่วง|กระเด็น|ไหล|ออก|ทะลัก)(?:ลง)?(?:มา)?\s*)จาก(?=\s*(?:{SPATIAL_PLACES}))"
+)
+# "ที่ทำให้" = ส่วนขยายนาม (ไวรัสที่ทำให้ภูมิต่ำ) ไม่ใช่ตัวเชื่อมเชิงเหตุ
+RELATIVE_FWD = re.compile(r"(ที่|ซึ่ง)(ทำให้|ส่งผลให้)")
+_MASK = {"จาก": "", "ทำให้": "", "ส่งผลให้": ""}
+_UNMASK = {v: k for k, v in _MASK.items()}
+# เศษคำค้างท้าย segment
+# คำสั้นที่อาจเป็นท้ายคำอื่น (จน ← ออกซิเจน, ของ, กับ) ตัดเฉพาะเมื่อมีช่องว่างนำหน้า
+TRAIL_JUNK = re.compile(r"(?:\s+(?:ที่|ซึ่ง|โดย|และ|จน|ของ|กับ|ด้วย)|อันเป็นผล|เป็นผล|(?<!พื้น)ที่|ซึ่ง|โดย)$")
+# คำนำหน้าที่ไม่เปลี่ยนความหมาย ใช้ทำ key สำหรับจัดกลุ่ม (ไม่แตะ text ที่ส่งเข้าโมเดล)
+KEY_PREFIX = re.compile(r"^(?:โรค|ภาวะ|สภาวะ|อาการ|การ|มี|เป็น|เกิด|ได้รับ)+")
 # ตัวคั่นรายการ (ภาวะที่เกิดร่วมกัน)
 LIST_SEP = re.compile(r"\s*(?:,|，|;|\+|/|และ|ร่วมกับ|ร่วม|กับ(?=ภาวะ|โรค))\s*")
 
@@ -153,7 +174,7 @@ def strip_filler(t: str) -> str:
     return EDGE_PUNCT.sub("", t).strip()
 
 
-def split_causes(t: str) -> list[dict]:
+def split_causes(t: str, protect: bool = True) -> list[dict]:
     """แยกข้อความเป็นภาวะย่อย พร้อมบทบาทในลำดับเหตุ
 
     บทบาท:
@@ -165,6 +186,10 @@ def split_causes(t: str) -> list[dict]:
     """
     if not t:
         return []
+    # ป้องกัน "จาก" เชิงสถานที่ และ "ที่ทำให้" ไม่ให้ถูกแยก (protect=False ใช้เทียบกับพฤติกรรมเดิมเท่านั้น)
+    if protect:
+        t = SPATIAL_FROM.sub(lambda m: m.group(1) + _MASK["จาก"], t)
+        t = RELATIVE_FWD.sub(lambda m: m.group(1) + _MASK[m.group(2)], t)
     tokens = CAUSAL.split(t)
     parts, connectors = tokens[0::2], tokens[1::2]
     # สร้างลำดับ immediate → underlying
@@ -174,13 +199,15 @@ def split_causes(t: str) -> list[dict]:
             chain.insert(0, nxt)
         else:
             chain.append(nxt)
-    chain = [p.strip() for p in chain if p and p.strip()]
+    chain = [_clean_seg(p) for p in chain]
+    chain = [p for p in chain if p]
     if not chain:
         return []
 
     out = []
     for k, part in enumerate(chain):
-        conds = [c.strip() for c in LIST_SEP.split(part) if c and c.strip()]
+        conds = [_clean_seg(c) for c in LIST_SEP.split(part)]
+        conds = [c for c in conds if c]
         if len(chain) == 1:
             role = "single" if len(conds) == 1 else "listed"
         elif k == 0:
@@ -192,6 +219,30 @@ def split_causes(t: str) -> list[dict]:
         for c in conds:
             out.append({"text": c, "role": role, "level": k})
     return out
+
+
+def _clean_seg(s: str) -> str:
+    if not s:
+        return ""
+    for k, v in _UNMASK.items():
+        s = s.replace(k, v)
+    s = EDGE_PUNCT.sub("", s.strip())
+    prev = None
+    while prev != s:
+        prev, s = s, TRAIL_JUNK.sub("", s).strip()
+    return EDGE_PUNCT.sub("", s).strip()
+
+
+def make_key(t: str) -> str:
+    """key สำหรับจัดกลุ่มข้อความที่หมายถึงสิ่งเดียวกัน: ตัดคำนำหน้า (โรค/ภาวะ/การ…) และช่องว่าง
+    เช่น "การจมน้ำ", "จมน้ำ" → "จมน้ำ" ; "โรคเบาหวาน", "เบาหวาน" → "เบาหวาน" """
+    return MULTI_SPACE.sub("", KEY_PREFIX.sub("", (t or "").strip()))
+
+
+def underlying_key(segments: list[dict], fallback: str = "") -> str:
+    u = [make_key(s["text"]) for s in segments if s["role"] == "underlying"]
+    u = [x for x in u if x]
+    return "|".join(u) if u else make_key(fallback)
 
 
 def underlying_text(segments: list[dict], fallback: str = "") -> str:
@@ -225,6 +276,8 @@ def preprocess(t: str, do_tokenize: bool = True) -> dict:
         "norm": norm,
         "text": text,
         "underlying": under,
+        "underlying_key": underlying_key(segs, fallback=text),
+        "text_key": make_key(text),
         "segments": segs,
         "n_segments": len(segs),
         "chain_len": (max(s["level"] for s in segs) + 1) if segs else 0,
@@ -238,6 +291,7 @@ def preprocess(t: str, do_tokenize: bool = True) -> dict:
         "changed_spelling": spelled != clean,
         "changed_abbrev": norm != MULTI_SPACE.sub(" ", spelled).strip(),
         "is_empty": text == "",
+        "has_spatial_from": bool(SPATIAL_FROM.search(text)),
     }
     if do_tokenize:
         out["tokens"] = tokenize(text)

@@ -94,3 +94,43 @@ def test_reported_phrase():
     assert rep and text == "ไตวายจากความดันโลหิตสูง"
     r = preprocess('ที่ได้รับแจ้งจากผู้แจ้ง"มะเร็งลำไส้ใหญ่"')
     assert r["is_reported"] and r["text"] == "มะเร็งลำไส้ใหญ่" and r["n_segments"] == 1
+
+
+def test_spatial_from_is_not_causal():
+    assert [s["role"] for s in split_causes("ตกจากที่สูง")] == ["single"]
+    assert [s["role"] for s in split_causes("พลัดตกจากหลังคาบ้าน")] == ["single"]
+    segs = split_causes("บาดเจ็บที่ศีรษะเนื่องจากตกจากที่สูง")
+    assert segs[-1] == {"text": "ตกจากที่สูง", "role": "underlying", "level": 1}
+
+
+def test_causal_tok_jaak_still_splits():
+    # "ความดันตกจากติดเชื้อ" = ความดันตก เพราะ ติดเชื้อ (เป็นเหตุจริง)
+    segs = split_causes("ความดันตกจากติดเชื้อในกระแสเลือด")
+    assert [s["role"] for s in segs] == ["immediate", "underlying"]
+
+
+def test_relative_tham_hai_is_not_causal():
+    segs = split_causes("ติดเชื้อไวรัสที่ทำให้ภูมิต้านทานต่ำ")
+    assert len(segs) == 1 and segs[0]["text"] == "ติดเชื้อไวรัสที่ทำให้ภูมิต้านทานต่ำ"
+
+
+def test_trailing_junk_without_breaking_words():
+    segs = split_causes("ขาดออกซิเจนจากบาดแผลกดทับเป็นผล")
+    assert [s["text"] for s in segs] == ["ขาดออกซิเจน", "บาดแผลกดทับ"]
+
+
+def test_underlying_key_merges_prefixes():
+    assert preprocess("การจมน้ำ")["underlying_key"] == preprocess("จมน้ำ")["underlying_key"] == "จมน้ำ"
+    assert preprocess("ไตวายจากโรคเบาหวาน")["underlying_key"] == "เบาหวาน"
+
+
+def test_new_spelling_rules():
+    assert normalize_medical("อวัยวะภายในฉีดขาด") == "อวัยวะภายในฉีกขาด"
+    assert normalize_medical("รถจักยานยนต์") == "รถจักรยานยนต์"
+    assert normalize_medical("รถจักรยายนต์") == "รถจักรยานยนต์"
+    assert normalize_medical("เส้นเลือดหัวใจตีป") == "เส้นเลือดหัวใจตีบ"
+
+
+def test_jaakaan_typo():
+    segs = split_causes(normalize_medical("กรวยไตอักเสบจาการติดเชื้อ"))
+    assert [s["text"] for s in segs] == ["กรวยไตอักเสบ", "การติดเชื้อ"]
