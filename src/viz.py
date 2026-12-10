@@ -29,7 +29,8 @@ def setup_thai_font(verbose: bool = True) -> str | None:
                 font_manager.fontManager.addfont(str(p))
         name = next((f for f in THAI_FONTS if f in _available()), None)
     if name:
-        mpl.rcParams["font.family"] = [name, "DejaVu Sans"]
+        # DejaVu Sans ก่อน: ตัวเลข/เครื่องหมายลบบนแกน log (10⁻³) มาจาก DejaVu ส่วนอักษรไทย matplotlib ≥ 3.6 ดึงจากฟอนต์ไทยให้เอง
+        mpl.rcParams["font.family"] = ["DejaVu Sans", name]
     mpl.rcParams.update({
         "axes.unicode_minus": False,
         "figure.dpi": 110,
