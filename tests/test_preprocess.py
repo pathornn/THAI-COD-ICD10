@@ -149,3 +149,45 @@ def test_falling_object_is_causal():
     segs = split_causes("ศีรษะได้รับบาดเจ็บอย่างรุนแรงจากต้นไม้ล้มทับ")
     assert [s["text"] for s in segs] == ["ศีรษะได้รับบาดเจ็บอย่างรุนแรง", "ต้นไม้ล้มทับ"]
     assert [s["role"] for s in split_causes("กระโดดลงมาจากตึก")] == ["single"]
+
+
+# ---------------- v1.3 ----------------
+from preprocess import dict_key, extract_codes, to_dict_terms  # noqa: E402
+
+
+def test_v13_spelling_from_eda():
+    assert normalize_medical("กล้ามเนื้อหังใจขาดเลือดเฉีบยพลัน") == "กล้ามเนื้อหัวใจขาดเลือดเฉียบพลัน"
+    assert preprocess("ขาดเเลือด")["text"] == "ขาดเลือด"
+    assert normalize_medical("อุบัติเหตุรถมอเตอร์ไชด์ชนรถกะบะ") == "อุบัติเหตุรถมอเตอร์ไซค์ชนรถกระบะ"
+    assert normalize_medical("เลือดออกในช่องเยื้อหุ้มปอด") == "เลือดออกในช่องเยื่อหุ้มปอด"
+    assert normalize_medical("สัณนิษฐานว่ามะร็งปอด") == "สันนิษฐานว่ามะเร็งปอด"
+    assert normalize_medical("ขับขี่รถจักรยานต์ชน") == "ขับขี่รถจักรยานยนต์ชน"
+    assert normalize_medical("อุบัติเหติจราจร") == "อุบัติเหตุจราจร"
+
+
+def test_v13_spelling_keeps_valid_words():
+    for w in ["ฉับพลัน", "เยื้องศูนย์", "เฉียบพลัน", "จักรยานยนต์", "ยานยนต์", "แอลกอฮอล์", "ไม่ปรากฏ"]:
+        assert normalize_medical(w) == w
+
+
+def test_extract_embedded_code():
+    assert extract_codes("หัวใจล้มเหลว (I50.9)") == ("หัวใจล้มเหลว", "I509")
+    assert extract_codes("ลำไส้อุดตัน K 56.6") == ("ลำไส้อุดตัน", "K566")
+    assert extract_codes("ขาดวิตามินB12")[1] == ""
+    assert extract_codes("ติดเชื้อโควิด19")[1] == ""
+    r = preprocess("ปอดติดเชื้อ J18.9")
+    assert r["embedded_code"] == "J189" and "J18" not in r["text"]
+
+
+def test_v13_flags():
+    assert preprocess("ไม่ปรากฎเหตุ")["is_unknown"]
+    assert not preprocess("มะเร็งปากมดลูก ไม่ระบุรายละเอียด")["is_unknown"]
+    assert preprocess("มีโรคประจำตัวเบาหวาน")["has_history"]
+
+
+def test_synonyms_and_dict_key_meet():
+    assert to_dict_terms("เส้นเลือดในสมองแตก") == "เลือดออกในสมอง"
+    assert to_dict_terms("มะเร็งปอด") == "เนื้องอกร้ายของปอด"
+    assert preprocess("หัวใจวาย")["underlying_dict_key"] == dict_key("หัวใจล้มเหลว ไม่ระบุรายละเอียด")
+    assert preprocess("ติดเชื้อในกระแสโลหิต")["underlying_dict_key"] == dict_key("การติดเชื้อในกระแสเลือด ไม่ระบุชนิด")
+    assert preprocess("ภาวะชราภาพ")["underlying_dict_key"] == dict_key("วัยชรา")
