@@ -11,6 +11,7 @@ rapidfuzz>=3.0
 pytest>=8.0
 wordcloud>=1.9   # 02_eda
 gensim>=4.3      # 04 (Word2Vec / FastText)
+tensorflow>=2.16 # 06 (Keras 3, มีใน Colab อยู่แล้ว)
 
 # 01-08 (ติดตั้งเมื่อถึงโมดูลนั้น และระบุเวอร์ชันจริงก่อนส่งงาน)
 # nltk
