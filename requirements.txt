@@ -11,11 +11,11 @@ rapidfuzz>=3.0
 pytest>=8.0
 wordcloud>=1.9   # 02_eda
 gensim>=4.3      # 04 (Word2Vec / FastText)
-tensorflow>=2.16 # 06 (Keras 3, มีใน Colab อยู่แล้ว)
+tensorflow>=2.16 # 06–08 (Keras 3, มีใน Colab อยู่แล้ว)
+streamlit>=1.40  # 08 เว็บแอป
 
 # 01-08 (ติดตั้งเมื่อถึงโมดูลนั้น และระบุเวอร์ชันจริงก่อนส่งงาน)
 # nltk
 # sentence-transformers   (04 ส่วน D, ติดตั้งบน Colab อัตโนมัติ)
 # transformers
 # torch
-# streamlit

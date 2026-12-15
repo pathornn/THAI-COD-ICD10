@@ -19,8 +19,9 @@ def _norm_code(s: pd.Series) -> pd.Series:
     return s.fillna("").astype(str).str.upper().str.replace(r"[.\s]", "", regex=True)
 
 
-def load_labels(source: str = "auto", splits=("train", "dev")) -> tuple[pd.DataFrame | None, str | None]:
-    assert "test" not in splits, "test เปิดได้เฉพาะใน 08_evaluation_app"
+def load_labels(source: str = "auto", splits=("train", "dev"), allow_test: bool = False) -> tuple[pd.DataFrame | None, str | None]:
+    """allow_test=True ใช้ได้เฉพาะใน 08_evaluation_app (วัดผล test ครั้งเดียว หลังเลือกโมเดลจาก dev แล้ว)"""
+    assert "test" not in splits or allow_test, "test เปิดได้เฉพาะใน 08_evaluation_app"
     split = pd.read_csv(config.GOLD / "split_ids.csv")
     ids = set(split.loc[split["split"].isin(splits), "id"])
     has_gold = all((config.GOLD / f"{k}.csv").exists() for k in splits)

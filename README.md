@@ -527,6 +527,16 @@ preprocess(t: str) -> dict                   # รวมทุกขั้น �
 
 **Notebook:** `notebooks/08_evaluation_app.ipynb`
 
+**หน้าจอแอป** (`streamlit run app/app.py`, ภาพจากการรันกับร่าง label)
+
+| ให้รหัส | อธิบาย |
+|---|---|
+| ![ให้รหัส](docs/app_code.png) | ![อธิบาย](docs/app_explain.png) |
+| **ตรวจคำ / เติมคำ** | **Batch** |
+| ![ตรวจคำ](docs/app_spell.png) | ![Batch](docs/app_batch.png) |
+
+แอปใช้ `src/predict.py` (`CodingPipeline`): preprocess (M1) → D1 (06) หัว chapter + หัวรหัส 3 หลัก → ตัวตรวจ ill-defined (8.1) → ธง "ต้องให้คนตรวจ" จาก threshold ใน `models/selective.json` (8.3) · B5 (04) ให้รหัส 4 หลักที่ใกล้ที่สุด
+
 สิ่งที่ต้องส่ง: `app/app.py` ที่รันได้, ภาพหน้าจอใน README, ผล 8.1–8.3
 
 ---
@@ -659,7 +669,7 @@ python src/prep_icd10tm.py          # → data/dictionary/icd10tm_2012_clean.csv
 python src/build_icd_dict.py        # → data/dictionary/icd10tm_th_en*.csv
 python src/make_gold_sample.py      # → data/gold/to_annotate.csv
 pytest tests/                       # ทดสอบ preprocess
-streamlit run app/app.py            # เปิดเว็บแอป
+streamlit run app/app.py            # เปิดเว็บแอป (หา Google Drive อัตโนมัติบน Windows/macOS หรือตั้ง THAI_COD_DRIVE_ROOT)
 ```
 
 ไลบรารีหลัก (`requirements.txt`): `pandas`, `openpyxl`, `pyarrow`, `pythainlp`, `rapidfuzz`, `scikit-learn`, `gensim`, `nltk`, `sentence-transformers`, `transformers`, `torch` หรือ `tensorflow`, `streamlit`, `matplotlib`, `pytest`
@@ -705,12 +715,11 @@ streamlit run app/app.py            # เปิดเว็บแอป
 - [x] ได้ชุดข้อมูลหลัก `gr_death_cut.xlsx` (678,794 ข้อความ)
 - [x] ดาวน์โหลดและทำความสะอาดฐานข้อมูล ICD-10-TM 2012 ของ THCC (`prep_icd10tm.py`)
 - [x] รวมชื่อโรคภาษาไทยจากมาตรฐาน 43 แฟ้ม (`build_icd_dict.py`)
-- [x] EDA เบื้องต้น: exact match 0.14%, มีชื่อหมวดอยู่ข้างใน 8.4%, หลายภาวะ 47.5%
-- [ ] สุ่ม gold 1,500 ข้อความ + เขียน annotation guideline
-- [ ] ติด label + วัด κ
-- [ ] M1 `preprocess.py` + tests
-- [ ] M2 EDA ฉบับเต็ม
-- [ ] M3–M8
+- [x] สุ่ม gold 1,500 ข้อความ (train 500 / dev 300 / test 700) + annotation guideline
+- [ ] ติด label โดยแพทย์ + วัด κ — **ตอนนี้ใช้ร่าง label ของ Claude (`annotate_A.xlsx`) ผลทุกตัวเป็นผลชั่วคราว**
+- [x] M1 `preprocess.py` v1.4 + tests · M2 EDA · M3 LM · M4 retrieval B0–B5 · M5 weak label + E1–E7 · M6 D1–D4 · M7 S1–S4, WangchanBERTa, reranker
+- [x] M8 ill-defined, UCOD, selective prediction, วัด test (กับร่าง label), เว็บแอป `app/app.py`
+- [ ] เมื่อได้ label จากแพทย์: รัน 00 Part D → 02 → 04–08 ใหม่ (08 วัด test ครั้งเดียว)
 
 ---
 
