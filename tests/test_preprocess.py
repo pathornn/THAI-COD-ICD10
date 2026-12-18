@@ -224,3 +224,21 @@ def test_v14_regex_rules_do_not_glue_letters():
     assert normalize_medical("ความดันโลหิ่ต่ำ") != "ความดันโลหิต่ต่ำ"
     assert normalize_medical("แรงจนทำใหัระบบ") == "แรงจนทำให้ระบบ"
     assert normalize_medical("ติดเชื้อฉวยโอกาศ").endswith("โอกาศ")
+
+
+def test_new_forward_connectors():
+    # คำเชื่อมย้อนทิศที่เพิ่มหลังทดสอบลำดับคำ: "A นำไปสู่ B" → A เป็นสาเหตุพื้นฐาน
+    for t in ["ความดันโลหิตสูงนำไปสู่เลือดออกในสมอง", "ความดันโลหิตสูงก่อให้เกิดเลือดออกในสมอง",
+              "ความดันโลหิตสูงเป็นเหตุให้เลือดออกในสมอง", "ความดันโลหิตสูง จนนำไปสู่เลือดออกในสมอง"]:
+        assert preprocess(t, do_tokenize=False)["underlying"] == "ความดันโลหิตสูง", t
+
+
+def test_trailing_and_leading_connectors_removed():
+    assert preprocess("กระดูกคอหัก เป็นเหตุให้เสียชีวิต", do_tokenize=False)["text"] == "กระดูกคอหัก"
+    assert preprocess("สันนิษฐานว่าเกิดจากหัวใจเต้นผิดจังหวะ", do_tokenize=False)["text"] == "หัวใจเต้นผิดจังหวะ"
+
+
+def test_dictionary_phrases_not_split():
+    # "เพราะ" และ "มีภาวะแทรกซ้อน" อยู่ในชื่อโรคของพจนานุกรม ICD จึงไม่ใช้เป็นตัวเชื่อม
+    assert preprocess("เนื้อสมองตายเพราะขาดเลือด", do_tokenize=False)["n_segments"] == 1
+    assert preprocess("มะเร็งที่กระเพราะอาหาร", do_tokenize=False)["n_segments"] == 1

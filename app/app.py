@@ -9,10 +9,16 @@
 
 from __future__ import annotations
 
-import html
-import io
-import sys
-from pathlib import Path
+import os
+
+# macOS: ต้อง import tensorflow ก่อน pandas/streamlit (pyarrow) ไม่งั้น abseil ชนกัน → ค้างที่ mutex.cc Lock blocking
+os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")
+import tensorflow as tf  # noqa: E402,F401
+
+import html  # noqa: E402
+import io  # noqa: E402
+import sys  # noqa: E402
+from pathlib import Path  # noqa: E402
 
 import pandas as pd
 import streamlit as st
