@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CODA · ผู้ช่วยให้รหัส ICD-10</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230E7490'/%3E%3Cpath d='M9 11h14M9 16h9M9 21h6' stroke='white' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<div class="app">
+  <nav class="side" aria-label="เมนูหลัก">
+    <div class="brand"><b>CODA</b><span>ผู้ช่วยให้รหัส ICD-10</span></div>
+    <div class="nav">
+      <a href="#/code" data-nav="code"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h7"/></svg>ให้รหัส</a>
+      <a href="#/dictionary" data-nav="dictionary"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>ค้นหาพจนานุกรม</a>
+      <a href="#/batch" data-nav="batch"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>Batch (ทีละไฟล์)</a>
+      <a href="#/queue" data-nav="queue"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>คิวตรวจ<span class="badge zero" id="nav-badge" aria-label="รอตรวจ">0</span></a>
+    </div>
+    <div class="model-dot" id="model-dot" role="status"><i></i><span>กำลังโหลดโมเดล</span></div>
+    <div class="side-foot">ระบบนี้<b> ช่วยแนะนำ</b> บุคลากรทางการแพทย์เป็นผู้ตัดสินรหัสสุดท้ายเสมอ</div>
+  </nav>
+  <main id="view" tabindex="-1"></main>
+</div>
+<div id="toasts" aria-live="polite"></div>
+<dialog id="help" aria-labelledby="help-h">
+  <div class="card">
+    <h2 id="help-h">คีย์ลัดทั้งหมด</h2>
+    <table class="keys">
+      <tr><td>Enter</td><td>ในช่องข้อความ: วิเคราะห์ · ที่รายการรหัส: ยืนยันรหัสที่เลือก</td></tr>
+      <tr><td>Ctrl+Enter</td><td>วิเคราะห์ใหม่ (จากที่ไหนก็ได้ในหน้าให้รหัส)</td></tr>
+      <tr><td>Shift+Enter</td><td>ขึ้นบรรทัดใหม่ในช่องข้อความ</td></tr>
+      <tr><td>Tab</td><td>รับคำที่ระบบเสนอให้เติม</td></tr>
+      <tr><td>Esc</td><td>ปิดคำแนะนำ / กลับไปช่องข้อความ</td></tr>
+      <tr><td>1–5</td><td>เลือกรหัสอันดับ 1–5</td></tr>
+      <tr><td>↑ ↓</td><td>เลื่อนตัวเลือก (รหัส, ผลค้นหา, แถวในคิว)</td></tr>
+      <tr><td>R</td><td>ส่งข้อความให้ผู้ตรวจ</td></tr>
+      <tr><td>/</td><td>ค้นพจนานุกรม</td></tr>
+      <tr><td>N</td><td>ข้อความใหม่</td></tr>
+      <tr><td>Ctrl+Z</td><td>เลิกทำการยืนยันล่าสุด</td></tr>
+      <tr><td>X</td><td>ในคิวตรวจ: เลือก/ไม่เลือกแถว</td></tr>
+      <tr><td>?</td><td>เปิดหน้านี้</td></tr>
+    </table>
+    <div class="btns"><button class="btn primary" type="button" onclick="this.closest('dialog').close()">ปิด</button></div>
+  </div>
+</dialog>
+<script type="module" src="/static/app.js"></script>
+</body>
+</html>

@@ -670,6 +670,7 @@ python src/build_icd_dict.py        # → data/dictionary/icd10tm_th_en*.csv
 python src/make_gold_sample.py      # → data/gold/to_annotate.csv
 pytest tests/                       # ทดสอบ preprocess
 streamlit run app/app.py            # เปิดเว็บแอป (หา Google Drive อัตโนมัติบน Windows/macOS หรือตั้ง THAI_COD_DRIVE_ROOT)
+python web/server.py                # เว็บ CODA ฉบับใช้งาน (ให้รหัส · พจนานุกรม · Batch · คิวตรวจ) ที่ http://127.0.0.1:8000 รายละเอียดใน web/README.md
 ```
 
 ไลบรารีหลัก (`requirements.txt`): `pandas`, `openpyxl`, `pyarrow`, `pythainlp`, `rapidfuzz`, `scikit-learn`, `gensim`, `nltk`, `sentence-transformers`, `transformers`, `torch` หรือ `tensorflow`, `streamlit`, `matplotlib`, `pytest`
