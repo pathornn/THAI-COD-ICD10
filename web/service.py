@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import re
 import threading
 import time
@@ -85,6 +86,7 @@ class CodaService:
         self.lock = threading.RLock()          # โมเดล Keras/TF ใช้ทีละงาน
         self.state = {"ready": False, "stage": "เริ่มต้น", "error": None, "spell": False, "similar": False}
         self.pipe = None
+        self.v2 = None
         self.sim = None
         self.jobs_cancel: set[str] = set()
 
@@ -113,6 +115,17 @@ class CodaService:
                 self.lr_names = np.r_[self.pipe.lr["char_vec"].get_feature_names_out(), self.pipe.lr["word_vec"].get_feature_names_out()]
                 self.lr_nchar = len(self.pipe.lr["char_vec"].get_feature_names_out())
                 self.lr_classes = list(self.pipe.lr["clf"].classes_)
+            v2dir = Path(os.environ.get("CODA_V2_DIR", config.MODELS / "coda_v2"))
+            if (v2dir / "coda_v2_rankers.json").exists():
+                self.state["stage"] = "กำลังโหลด CODA v2 (ranker 3 หลัก + ตัวที่ 4) และสร้างดัชนีคลังข้อความ"
+                try:
+                    from ranker_v2 import CodaV2
+                    self.pipe.icd.k = 200
+                    self.v2 = CodaV2(v2dir, pp, d, config.DATA / "weak" / "weak_labels.parquet", self.cache_dir, self.lock)
+                except Exception as e:  # noqa: BLE001
+                    self.v2 = None
+                    self.state["v2_error"] = f"{type(e).__name__}: {e}"
+            self.state["engine"] = "CODA v2" if self.v2 else "D1"
             self.state["stage"] = "อุ่นเครื่องโมเดล"
             self.analyze(["ปอดอักเสบ"])
             self.state.update(ready=True, stage="พร้อมใช้งาน", load_seconds=round(time.time() - t0, 1),
@@ -136,7 +149,7 @@ class CodaService:
             self.state["similar_error"] = f"{type(e).__name__}: {e}"
 
     # ================================================================== ให้รหัส
-    def analyze(self, texts: list[str], k: int = 5) -> list[dict]:
+    def analyze(self, texts: list[str], k: int = 5, all_code4: bool | None = None) -> list[dict]:
         """แกนกลางของระบบ: ข้อความดิบ → ผลครบทุกอย่างที่หน้าเว็บใช้ (ใช้ทั้งรายข้อความและ batch)"""
         pipe = self.pipe
         P = [pp.preprocess(t) for t in texts]
@@ -147,18 +160,32 @@ class CodaService:
             _, raw4 = pipe.icd.search_prepared([p["underlying"] for p in P], [p["text"] for p in P], k3=k)
             ill = pipe.illdef_proba(P)
         thr = pipe.ill["thr"] if pipe.ill else 0.5
+        ranked = self.v2.rank(P, raw4, ill, k) if self.v2 else None
+        if all_code4 is None:
+            all_code4 = len(texts) <= 5
         out = []
         for i, (t, p) in enumerate(zip(texts, P)):
             j = int(pch[i].argmax())
             ch, chp = pipe.chapters[j], float(pch[i, j])
-            top = np.argsort(-p3[i])[:k]
+            if ranked is not None and ranked[i]:
+                pairs = ranked[i]
+            else:
+                pairs = [(pipe.codes[ti], float(p3[i, ti])) for ti in np.argsort(-p3[i])[:k]]
             cands = []
-            for n, ti in enumerate(top):
-                c3 = pipe.codes[ti]
-                c4 = self.pick_code4(c3, raw4[i])
+            for n, (c3, prob) in enumerate(pairs):
+                if self.v2 and (n == 0 or all_code4):
+                    code = self.v2.fourth(t, p, c3, raw4[i])
+                    c4 = self._code4_info(code, c3, "model")
+                else:
+                    c4 = self.pick_code4(c3, raw4[i])
                 cands.append({"rank": n + 1, "code3": c3, "th": self.code3_th.get(c3, pipe.name3.get(c3, "")),
-                              "en": self.code3_en.get(c3, ""), "prob": float(p3[i, ti]),
+                              "en": self.code3_en.get(c3, ""), "prob": prob,
                               "chapter": self.code3_ch.get(c3, ""), **c4})
+            if self.v2 and cands:   # หมวดที่แสดง = หมวดของรหัสอันดับ 1, ความมั่นใจหมวดยังมาจาก D1
+                top_ch = cands[0]["chapter"]
+                if top_ch and top_ch != ch:
+                    chp = float(pch[i, pipe.chapters.index(top_ch)]) if top_ch in pipe.chapters else 0.0
+                    ch = top_ch
             dict4 = pipe._dedup(raw4[i], k)
             for dd in dict4:
                 dd["code_dot"] = self.code4.get(dd["code"], (dd["code"],))[0]
@@ -186,6 +213,12 @@ class CodaService:
     def _mech_only(p):
         from predict import mechanism_only
         return bool(mechanism_only(p))
+
+    def _code4_info(self, code: str, c3: str, src: str) -> dict:
+        if code in self.code4:
+            cd, th, en, _ = self.code4[code]
+            return {"code4": cd, "code4_th": th, "code4_en": en, "code4_from": src}
+        return {"code4": c3, "code4_th": self.code3_th.get(c3, ""), "code4_en": self.code3_en.get(c3, ""), "code4_from": "code3"}
 
     def pick_code4(self, c3: str, raw4) -> dict:
         """รหัส 4 หลักที่แนะนำภายใต้รหัส 3 หลัก: ใช้ผลค้นพจนานุกรมที่อยู่ใต้ c3 ก่อน ไม่มีก็ใช้ .9 (ไม่ระบุรายละเอียด)"""

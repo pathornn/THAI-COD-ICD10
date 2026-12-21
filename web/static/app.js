@@ -51,7 +51,7 @@ async function pollStatus() {
     S.status = s;
     const dot = $("#model-dot");
     dot.className = "model-dot" + (s.ready ? " ok" : s.error ? " err" : "");
-    dot.querySelector("span").textContent = s.ready ? `โมเดลพร้อม${s.spell ? "" : " · กำลังโหลดตัวช่วยพิมพ์"}` : s.error ? "โหลดโมเดลไม่สำเร็จ" : s.stage;
+    dot.querySelector("span").textContent = s.ready ? `โมเดลพร้อม · ${s.engine || "D1"}${s.spell ? "" : " · กำลังโหลดตัวช่วยพิมพ์"}` : s.error ? "โหลดโมเดลไม่สำเร็จ" : s.stage;
     setBadge(s.review_total);
     if (s.ready && !was) { currentRoute = ""; route(); }
     else if (!s.ready) loadingView();
