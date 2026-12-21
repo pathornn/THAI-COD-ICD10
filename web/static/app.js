@@ -51,7 +51,7 @@ async function pollStatus() {
     S.status = s;
     const dot = $("#model-dot");
     dot.className = "model-dot" + (s.ready ? " ok" : s.error ? " err" : "");
-    dot.querySelector("span").textContent = s.ready ? `โมเดลพร้อม · ${s.engine || "D1"}${s.spell ? "" : " · กำลังโหลดตัวช่วยพิมพ์"}` : s.error ? "โหลดโมเดลไม่สำเร็จ" : s.stage;
+    dot.querySelector("span").textContent = s.ready ? `โมเดลพร้อม · ${s.engine_th || "รุ่นที่ 1"}${s.spell ? "" : " · กำลังโหลดตัวช่วยพิมพ์"}` : s.error ? "โหลดโมเดลไม่สำเร็จ" : s.stage;
     setBadge(s.review_total);
     if (s.ready && !was) { currentRoute = ""; route(); }
     else if (!s.ready) loadingView();
@@ -70,7 +70,7 @@ function loadingView() {
   view.innerHTML = s?.error
     ? `<div class="loading"><div style="color:var(--red)">${ICON.warn}</div><h1>โหลดโมเดลไม่สำเร็จ</h1>
        <p class="muted" style="max-width:640px">${esc(s.error)}</p>
-       <p class="small muted">ตรวจว่ามีไฟล์โมเดลจาก notebook 04–08 ในโฟลเดอร์ models/ บน Google Drive แล้วเปิดเซิร์ฟเวอร์ใหม่</p></div>`
+       <p class="small muted">ตรวจว่ามีไฟล์โมเดลจากสมุดงานลำดับ 04–08 ในโฟลเดอร์โมเดลบน Google Drive แล้วเปิดเซิร์ฟเวอร์ใหม่</p></div>`
     : `<div class="loading" role="status"><div class="spinner"></div><h1>กำลังเตรียมระบบ</h1>
        <p class="muted">${esc(s?.stage || "กำลังเชื่อมต่อเซิร์ฟเวอร์")} · ครั้งแรกใช้เวลาราว 20–60 วินาที</p></div>`;
 }
@@ -433,12 +433,12 @@ function typingAside() {
   if (!C.recent.length) api("/api/decisions").then((d) => { if (d.items.length && !C.result && $("#c-body")) { C.recent = d.items; $("#c-body").innerHTML = typingAside(); } }).catch(() => {});
   return `<div class="row"><div class="col-main"><div class="card"><h2>เริ่มให้รหัส</h2>
       <p class="muted">พิมพ์หรือวางข้อความสาเหตุการตายตามที่แพทย์เขียนในหนังสือรับรองการตาย แล้วกด <b>Enter</b>
-      ระบบจะแยกลำดับเหตุการณ์ เลือกสาเหตุการตายพื้นฐานตามกฎ WHO และเสนอรหัส 5 อันดับพร้อมเหตุผล</p>
+      ระบบจะแยกลำดับเหตุการณ์ เลือกสาเหตุการตายพื้นฐานตามกฎขององค์การอนามัยโลก และเสนอรหัส 5 อันดับพร้อมเหตุผล</p>
       <h3 style="margin-top:6px">ลองข้อความตัวอย่าง</h3><div class="examples">${EXAMPLES.map((x) => `<button type="button" data-act="example" data-text="${esc(x)}">${esc(x)}</button>`).join("")}</div>
       ${recent}</div></div>
     <aside class="col-side"><div class="card"><h2>ตัวช่วยระหว่างพิมพ์</h2>
       <div class="feat"><span class="ic" style="background:var(--warn-bg);color:var(--warn)">ก</span><div><b>ตรวจคำสะกด</b><span>เทียบกับศัพท์แพทย์และคำที่พบบ่อยในข้อมูลจริง ไม่แก้เอง ผู้ใช้เป็นคนกดแก้</span></div></div>
-      <div class="feat"><span class="ic" style="background:var(--tint);color:var(--primary-d)">ab</span><div><b>ขยายตัวย่อ</b><span>แสดงคำเต็มให้เห็นก่อนวิเคราะห์ เช่น รจย, CA, DM, CKD</span></div></div>
+      <div class="feat"><span class="ic" style="background:var(--tint);color:var(--primary-d)">ย่อ</span><div><b>ขยายตัวย่อ</b><span>แสดงคำเต็มให้เห็นก่อนวิเคราะห์ เช่น รจย, CA, DM, CKD</span></div></div>
       <div class="feat"><span class="ic" style="background:var(--green-bg);color:var(--green)">→</span><div><b>เติมคำถัดไป</b><span>เสนอคำที่มักตามมาจากข้อความสาเหตุการตายหลายแสนฉบับ</span></div></div>
       <div class="sep" style="display:flex;flex-direction:column;gap:4px">
         <label class="switch">แสดงคำแนะนำการเติมคำ <input type="checkbox" data-set="ac" ${C.settings.ac ? "checked" : ""}></label>
@@ -475,7 +475,7 @@ function candRows(r, interactive = true, n = 5) {
     const w = Math.max(3, Math.round(c.prob * 100));
     return `<${interactive ? "button type=\"button\" role=\"radio\"" : "div"} class="cand" ${interactive ? `aria-checked="${on}" tabindex="${on || (C.pick && i === 0) ? 0 : -1}" data-act="pick" data-i="${i}"` : ""}>
       <span class="k">${i + 1}</span><span class="c">${esc(c.code3)}</span>
-      <span class="n"><b>${esc(c.th)}</b><i>${esc(c.en)}</i></span>
+      <span class="n"><b>${esc(c.th)}</b></span>
       <span class="p"><span class="bar"><span style="width:${w}%"></span></span><span class="v">${p2(c.prob)}</span></span>
     </${interactive ? "button" : "div"}>`;
   }).join("");
@@ -882,11 +882,11 @@ function renderDictDetail() {
   const match = D.results[D.sel]?.match_code;
   const rows = (d.children.length ? d.children : [{ code: d.code3, th: d.th, en: d.en, ill_defined: d.ill_defined }]).map((k) => `
     <tr${k.code === match ? ' class="sel"' : ""}><td class="mono" style="font-weight:600;color:var(--primary-d)">${esc(k.code)}</td>
-      <td>${hl(k.th, D.q)}<div class="xs muted">${esc(k.en)}</div>${k.ill_defined ? `<div class="xs" style="color:var(--warn)">ไม่ควรใช้เป็นสาเหตุการตายพื้นฐาน</div>` : ""}</td>
+      <td>${hl(k.th, D.q)}${k.ill_defined ? `<div class="xs" style="color:var(--warn)">ไม่ควรใช้เป็นสาเหตุการตายพื้นฐาน</div>` : ""}</td>
       <td style="text-align:right"><button type="button" class="btn sm${k.code === match ? " primary" : ""}" data-act="duse" data-code="${esc(k.code)}" data-th="${esc(k.th)}">${label}</button></td></tr>`).join("");
   $("#ddetail").innerHTML = `<section class="card">
     <div class="xs muted">หมวด ${esc(d.chapter.code)} · ${esc(d.chapter.th)} (${esc(d.chapter.range)}) › ${esc(d.code3)}</div>
-    <div class="detail-title"><span class="code">${esc(d.code3)}</span><span class="th">${esc(d.th)}</span><span class="small muted">${esc(d.en)}</span></div>
+    <div class="detail-title"><span class="code">${esc(d.code3)}</span><span class="th">${esc(d.th)}</span></div>
     ${d.ill_defined ? `<div class="stale">${ICON.warn}<span>รหัสกลุ่มนี้เป็นสาเหตุที่ไม่ชัดเจน ไม่ควรใช้เป็นสาเหตุการตายพื้นฐานถ้ามีข้อมูลอื่น</span></div>` : ""}
     <div class="tablewrap" style="border:1px solid var(--line);border-radius:10px;overflow:hidden"><table class="t">
       <thead><tr><th>รหัส ${d.children.length ? "4 หลัก" : ""}</th><th>ชื่อโรค</th><th style="text-align:right">การใช้</th></tr></thead><tbody>${rows}</tbody></table></div>
@@ -927,7 +927,7 @@ function steps(n) {
 async function batchUpload() {
   const jobs = await api("/api/jobs").catch(() => []);
   const past = jobs.filter((j) => j.kind === "batch");
-  view.innerHTML = `<header class="page-head"><div><h1>ให้รหัสทีละไฟล์ (Batch)</h1><div class="sub">รองรับไฟล์ Excel (.xlsx) และ CSV สูงสุด 50,000 แถวต่อไฟล์</div></div>
+  view.innerHTML = `<header class="page-head"><div><h1>ให้รหัสทีละไฟล์</h1><div class="sub">รองรับไฟล์ Excel (.xlsx) และ CSV สูงสุด 50,000 แถวต่อไฟล์</div></div>
       <button type="button" class="btn" data-act="sample">${ICON.dl}ดาวน์โหลดไฟล์ตัวอย่าง</button></header>
     ${steps(1)}
     <label class="drop" id="drop" for="file"><span style="color:var(--primary)">${ICON.up}</span><b style="font-size:17px">ลากไฟล์มาวางที่นี่ หรือคลิกเพื่อเลือกไฟล์</b>
@@ -975,7 +975,7 @@ function batchColumns() {
   const u = B.up;
   const opts = (sel, none) => (none ? `<option value="">(ไม่มี — ใช้ลำดับแถว)</option>` : "") + u.columns.map((c) => `<option ${c === sel ? "selected" : ""}>${esc(c)}</option>`).join("");
   const tau = S.status?.thresholds?.tau_chapter;
-  view.innerHTML = `<header class="page-head"><div><h1>ให้รหัสทีละไฟล์ (Batch)</h1><div class="sub">ตรวจว่าเลือกคอลัมน์ถูกก่อนเริ่ม</div></div></header>
+  view.innerHTML = `<header class="page-head"><div><h1>ให้รหัสทีละไฟล์</h1><div class="sub">ตรวจว่าเลือกคอลัมน์ถูกก่อนเริ่ม</div></div></header>
     ${steps(2)}
     <div class="row"><div class="col-main"><section class="card">
       <h2>เลือกคอลัมน์</h2>
@@ -1036,7 +1036,7 @@ function renderJob(j) {
   const pct = j.n_total ? Math.round((j.n_done / j.n_total) * 100) : 0;
   const eta = j.eta_seconds != null ? (j.eta_seconds > 90 ? `เหลือประมาณ ${Math.round(j.eta_seconds / 60)} นาที` : `เหลือประมาณ ${j.eta_seconds} วินาที`) : "";
   const stTxt = { running: "กำลังให้รหัส…", done: "ประมวลผลเสร็จแล้ว", stopped: "หยุดแล้ว", error: "เกิดข้อผิดพลาด", uploaded: "ยังไม่เริ่ม" }[j.status];
-  view.innerHTML = `<header class="page-head"><div><h1>ให้รหัสทีละไฟล์ (Batch)</h1><div class="sub">${esc(j.filename)}</div></div>
+  view.innerHTML = `<header class="page-head"><div><h1>ให้รหัสทีละไฟล์</h1><div class="sub">${esc(j.filename)}</div></div>
       <div class="btns">${done ? `<a class="btn" href="/api/batch/${encodeURIComponent(j.id)}/export">${ICON.dl}ส่งออก Excel</a>` : ""}<button type="button" class="btn" data-act="newfile">ไฟล์ใหม่</button></div></header>
     ${steps(done ? 4 : 3)}
     <div class="row"><div class="col-main"><section class="card" style="gap:14px">
@@ -1056,9 +1056,9 @@ function renderJob(j) {
       <div class="filecard"><span class="ico">${j.filename.toLowerCase().endsWith(".csv") ? "CSV" : "XLSX"}</span><div><b>${esc(j.filename)}</b><div class="xs muted">${fmt(j.n_total)} แถว</div></div></div>
       <dl class="kv"><dt>คอลัมน์ข้อความ</dt><dd>${esc(j.text_col)}</dd><dt>คอลัมน์รหัสอ้างอิง</dt><dd>${esc(j.id_col || "ลำดับแถว")}</dd>
       <dt>เกณฑ์ให้รหัสอัตโนมัติ</dt><dd>ความมั่นใจ ≥ ${j.tau_chapter ? p2(j.tau_chapter) : "-"}</dd><dt>ระดับรหัส</dt><dd>3 หลัก + 4 หลัก</dd></dl>
-      <p class="note">เกณฑ์มาจากผลการทดลอง (models/selective.json) ผลทุกแถวแก้ได้ในคิวตรวจ และส่งออกเป็น Excel ได้ทุกเมื่อ</p></section></aside></div>
+      <p class="note">เกณฑ์มาจากผลการทดลอง ผลทุกแถวแก้ได้ในคิวตรวจ และส่งออกเป็น Excel ได้ทุกเมื่อ</p></section></aside></div>
     <section class="card tablecard"><div style="padding:16px 20px 0"><h2>ตัวอย่าง 5 แถวแรกที่ประมวลผลแล้ว</h2></div>
-      ${j.preview.length ? `<div class="tablewrap"><table class="t"><thead><tr><th>ID</th><th>ข้อความ</th><th>หมวด</th><th>รหัสแนะนำ</th><th>สถานะ</th></tr></thead><tbody>
+      ${j.preview.length ? `<div class="tablewrap"><table class="t"><thead><tr><th>แถว</th><th>ข้อความ</th><th>หมวด</th><th>รหัสแนะนำ</th><th>สถานะ</th></tr></thead><tbody>
       ${j.preview.map((r) => `<tr onclick="location.hash='#/code?row=${r.id}'"><td class="mono">${esc(r.ext_id)}</td><td>${esc(r.text)}</td><td>${esc(r.chapter)}</td>
         <td class="mono" style="font-weight:600">${esc(r.code4)}</td><td class="status-chip ${STATUS_CLASS[r.status]}">${r.status === "auto" ? "✓ " : r.status === "review" ? "! " : ""}${esc(r.status_label)}${r.reasons[0] ? ` · ${esc(r.reasons[0].label)}` : ""}</td></tr>`).join("")}
       </tbody></table></div>` : `<p class="empty-state">ยังไม่มีแถวที่ประมวลผลเสร็จ</p>`}</section>`;
@@ -1123,7 +1123,7 @@ function renderQueue() {
       <button type="button" class="btn" data-act="bclear">ยกเลิกการเลือก</button></div>` : ""}
     <div class="row"><div class="col-main"><section class="card tablecard"><div class="tablewrap"><table class="t" aria-label="แถวในคิว">
       <thead><tr><th style="width:36px"><input type="checkbox" aria-label="เลือกทั้งหน้า" data-act="qall" ${d.rows.length && d.rows.every((r) => Q.selected.has(r.id)) ? "checked" : ""}></th>
-        <th>ID</th><th>ข้อความ</th><th>รหัสแนะนำ</th><th>${Q.status === "review" || Q.status === "asked" ? "เหตุผลที่ต้องตรวจ" : "สถานะ"}</th></tr></thead>
+        <th>แถว</th><th>ข้อความ</th><th>รหัสแนะนำ</th><th>${Q.status === "review" || Q.status === "asked" ? "เหตุผลที่ต้องตรวจ" : "สถานะ"}</th></tr></thead>
       <tbody>${d.rows.map((r) => `<tr class="${r.id === Q.cur ? "sel" : ""}" data-act="qrow" data-id="${r.id}">
         <td><input type="checkbox" aria-label="เลือกแถว ${esc(r.ext_id)}" data-act="qchk" data-id="${r.id}" ${Q.selected.has(r.id) ? "checked" : ""}></td>
         <td class="mono">${esc(r.ext_id)}</td><td${r.id === Q.cur ? ' style="font-weight:600"' : ""}>${esc(r.text)}</td>

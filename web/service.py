@@ -54,11 +54,11 @@ REASON_TEXT = {
     "hedged": "แพทย์ระบุแบบสันนิษฐาน",
 }
 REASON_DETAIL = {
-    "mechanism": "ข้อความบอกว่าเสียชีวิตอย่างไร แต่ไม่บอกโรคหรือการบาดเจ็บที่เป็นต้นเหตุ ตามกฎ WHO จึงใช้เป็นสาเหตุการตายพื้นฐานไม่ได้",
+    "mechanism": "ข้อความบอกว่าเสียชีวิตอย่างไร แต่ไม่บอกโรคหรือการบาดเจ็บที่เป็นต้นเหตุ ตามกฎขององค์การอนามัยโลกจึงใช้เป็นสาเหตุการตายพื้นฐานไม่ได้",
     "unknown": "แพทย์ระบุว่าไม่ทราบสาเหตุ ถ้าไม่มีข้อมูลเพิ่มจะให้รหัสในหมวด R (สาเหตุไม่ชัดเจน)",
     "senility": "ชราภาพใช้เป็นสาเหตุพื้นฐานได้เมื่อไม่มีโรคอื่นเท่านั้น ควรตรวจว่ามีโรคประจำตัวหรือไม่",
     "illdef": "ตัวตรวจข้อความไม่ชัดเจนเห็นว่าข้อความนี้ให้รหัสสาเหตุพื้นฐานได้ยาก",
-    "low_conf": "ความมั่นใจของหมวดต่ำกว่าเกณฑ์ที่ตั้งไว้ (เลือกจากชุดพัฒนาให้ precision ≥ 95%)",
+    "low_conf": "ความมั่นใจของหมวดต่ำกว่าเกณฑ์ที่ตั้งไว้ (เลือกจากชุดพัฒนาให้ค่าความแม่นยำของรหัสที่ให้อัตโนมัติไม่ต่ำกว่า 95%)",
     "disagree": "โมเดลกับการค้นพจนานุกรมเสนอรหัสต่างหมวดกัน ควรดูทั้งสองทาง",
     "listed": "มีหลายภาวะคั่นด้วยจุลภาคหรือ “และ” โดยไม่บอกว่าอะไรเป็นเหตุของอะไร",
     "x59": "เป็นการบาดเจ็บแต่ไม่ระบุว่าเกิดจากอะไร (อุบัติเหตุ ทำร้าย ทำร้ายตนเอง)",
@@ -94,17 +94,24 @@ class CodaService:
     def load(self):
         try:
             t0 = time.time()
-            self.state["stage"] = "กำลังโหลดโมเดล D1 และพจนานุกรม ICD-10-TM"
+            self.state["stage"] = "กำลังโหลดโมเดลรุ่นที่ 1 และพจนานุกรม ICD-10-TM"
             from predict import CodingPipeline
             self.pipe = CodingPipeline(attention=False, explain_lr=True, spell=True)
             d = pd.read_csv(config.DICT_4CHAR, dtype=str, keep_default_na=False)
             d["is_heading"] = d["is_heading"].astype(str).str.lower() == "true"
             d["ill_defined"] = d["ill_defined"].astype(str).str.lower() == "true"
+            d_model = d                              # โมเดล v2 ใช้ชื่อตามพจนานุกรมเดิม (ตรงกับตอนฝึก)
+            d = self._apply_name_fixes(d.copy())     # หน้าเว็บและไฟล์ส่งออกใช้ชื่อไทยที่เติม/แก้แล้ว
             self.dict = d
             self.code3_rows = {c: g for c, g in d.groupby("code3", sort=False)}
             heads = d[d["is_heading"]].drop_duplicates("code3")
             self.code3_th = dict(zip(heads["code3"], heads["code3_th"].where(heads["code3_th"] != "", heads["code3_en"])))
             self.code3_en = dict(zip(heads["code3"], heads["code3_en"]))
+            for c3, g in d.groupby("code3", sort=False):   # รหัส 3 หลักที่ไม่มีแถวหัวข้อ (เช่น B24 C61 U07) ให้มีชื่อไทยและค้นเจอ
+                if c3 not in self.code3_th:
+                    r0 = g.iloc[0]
+                    self.code3_th[c3] = r0["code3_th"] or r0["name_th"] or r0["code3_en"] or r0["name_en"]
+                    self.code3_en[c3] = r0["code3_en"] or r0["name_en"]
             self.code3_ch = dict(zip(d["code3"], d["chapter"]))
             self.code3_ch["X59"] = "XX"
             self.code3_th.setdefault("X59", self.pipe.name3.get("X59", ""))
@@ -117,15 +124,16 @@ class CodaService:
                 self.lr_classes = list(self.pipe.lr["clf"].classes_)
             v2dir = Path(os.environ.get("CODA_V2_DIR", config.MODELS / "coda_v2"))
             if (v2dir / "coda_v2_rankers.json").exists():
-                self.state["stage"] = "กำลังโหลด CODA v2 (ranker 3 หลัก + ตัวที่ 4) และสร้างดัชนีคลังข้อความ"
+                self.state["stage"] = "กำลังโหลดโมเดลรุ่นที่ 2 (ตัวจัดอันดับรหัส 3 หลักและตัวที่ 4) และสร้างดัชนีคลังข้อความ"
                 try:
                     from ranker_v2 import CodaV2
                     self.pipe.icd.k = 200
-                    self.v2 = CodaV2(v2dir, pp, d, config.DATA / "weak" / "weak_labels.parquet", self.cache_dir, self.lock)
+                    self.v2 = CodaV2(v2dir, pp, d_model, config.DATA / "weak" / "weak_labels.parquet", self.cache_dir, self.lock)
                 except Exception as e:  # noqa: BLE001
                     self.v2 = None
                     self.state["v2_error"] = f"{type(e).__name__}: {e}"
             self.state["engine"] = "CODA v2" if self.v2 else "D1"
+            self.state["engine_th"] = "รุ่นที่ 2" if self.v2 else "รุ่นที่ 1"
             self.state["stage"] = "อุ่นเครื่องโมเดล"
             self.analyze(["ปอดอักเสบ"])
             self.state.update(ready=True, stage="พร้อมใช้งาน", load_seconds=round(time.time() - t0, 1),
@@ -147,6 +155,34 @@ class CodaService:
             self.state["similar"] = True
         except Exception as e:  # noqa: BLE001
             self.state["similar_error"] = f"{type(e).__name__}: {e}"
+
+    # ================================================================== ชื่อรหัสภาษาไทย
+    @staticmethod
+    def _apply_name_fixes(d: pd.DataFrame) -> pd.DataFrame:
+        """เติมชื่อไทยที่พจนานุกรมไม่มี และแก้คำผิด จากไฟล์ name_th_fix.csv (ข้างไฟล์พจนานุกรม) ใช้เฉพาะการแสดงผล"""
+        path = Path(os.environ.get("CODA_NAME_FIX", config.DICT_4CHAR.parent / "name_th_fix.csv"))
+        if not path.exists():
+            return d
+        f = pd.read_csv(path, dtype=str, keep_default_na=False)
+        f4 = f[f["ระดับ"] == "4"].set_index("รหัส")["ชื่อไทยที่ใช้"].to_dict()
+        f3 = f[f["ระดับ"] == "3"].set_index("รหัส")["ชื่อไทยที่ใช้"].to_dict()
+        hit = d["code_dot"].isin(f4)
+        d.loc[hit, "name_th"] = d.loc[hit, "code_dot"].map(f4)
+        for c3, name in f3.items():
+            m = d["code3"] == c3
+            old = d.loc[m, "code3_th"].iloc[0] if m.any() else ""
+            d.loc[m, "code3_th"] = name
+            d.loc[m & d["is_heading"] & d["name_th"].isin(["", old]), "name_th"] = name
+        for c3, g in d[d["is_heading"]].groupby("code3"):      # หัวข้อที่แก้ชื่อในระดับ 4 (เช่น V68) ให้ชื่อหัวข้อตรงกัน
+            if g["code_dot"].iloc[0] in f4:
+                d.loc[d["code3"] == c3, "code3_th"] = f4[g["code_dot"].iloc[0]]
+        return d
+
+    def _code_name(self, code: str) -> str:
+        c = code.replace(".", "")
+        if c in self.code4:
+            return self.code4[c][1]
+        return self.code3_th.get(c[:3], "")
 
     # ================================================================== ให้รหัส
     def analyze(self, texts: list[str], k: int = 5, all_code4: bool | None = None) -> list[dict]:
@@ -189,6 +225,7 @@ class CodaService:
             dict4 = pipe._dedup(raw4[i], k)
             for dd in dict4:
                 dd["code_dot"] = self.code4.get(dd["code"], (dd["code"],))[0]
+                dd["name"] = self._code_name(dd["code"]) or dd.get("name", "")   # ชื่อไทยชุดที่แก้แล้ว
                 dd["code3"] = dd["code"][:3]
                 dd["chapter"] = self.code3_ch.get(dd["code"][:3], "")
             ill_flag = bool(ill[i] >= thr)
@@ -289,7 +326,7 @@ class CodaService:
             note = "หลายภาวะไม่มีคำเชื่อมเชิงเหตุ ระบบดูทุกภาวะรวมกัน ควรตรวจว่าภาวะใดเป็นต้นเหตุ"
             kind = "listed"
         else:
-            note = f"กฎ WHO: ภาวะที่เริ่มลำดับเหตุการณ์คือสาเหตุการตายพื้นฐาน ระบบจึงให้รหัสที่ “{u}”"
+            note = f"กฎขององค์การอนามัยโลก: ภาวะที่เริ่มลำดับเหตุการณ์คือสาเหตุการตายพื้นฐาน ระบบจึงให้รหัสที่ “{u}”"
             kind = "chain"
         return {"kind": kind, "levels": lv, "underlying": u, "note": note}
 
@@ -298,7 +335,7 @@ class CodaService:
         pipe = self.pipe
         if pipe.lr is None or code3 not in self.lr_classes:
             return {"available": False, "code3": code3,
-                    "message": "รหัสนี้ไม่อยู่ในโมเดลอธิบาย (Logistic Regression) จึงแสดงเหตุผลรายคำไม่ได้"}
+                    "message": "รหัสนี้ไม่อยู่ในโมเดลอธิบาย (การถดถอยโลจิสติก) จึงแสดงเหตุผลรายคำไม่ได้"}
         p = pp.preprocess(text)
         xc = pipe.lr["char_vec"].transform([f"{p['underlying']} | {p['text']}"])
         xw = pipe.lr["word_vec"].transform([" ".join(p["tokens"])])
@@ -328,7 +365,7 @@ class CodaService:
         for x in pos + neg:
             x.pop("i", None)
         return {"available": True, "code3": code3, "positive": pos, "negative": neg,
-                "note": "น้ำหนักจากโมเดลอธิบาย (Logistic Regression บน TF-IDF) = น้ำหนักของคำ × ค่า TF-IDF ในข้อความนี้"}
+                "note": "น้ำหนักจากโมเดลอธิบาย (การถดถอยโลจิสติกบนค่าน้ำหนักคำ) = น้ำหนักของคำ × ค่าความสำคัญของคำในข้อความนี้"}
 
     # ================================================================== ข้อความคล้ายกัน
     def _build_similar(self, max_weak: int = 60000):
@@ -533,7 +570,7 @@ class CodaService:
                 return pd.read_csv(io.BytesIO(data), dtype=str, encoding=enc).fillna("")
             except UnicodeDecodeError:
                 continue
-        raise ValueError("อ่านไฟล์ CSV ไม่ได้ ลองบันทึกเป็น UTF-8 หรือ .xlsx")
+        raise ValueError("อ่านไฟล์ CSV ไม่ได้ ลองบันทึกเป็นรหัสอักขระ UTF-8 หรือไฟล์ Excel (.xlsx)")
 
     @staticmethod
     def guess_columns(df: pd.DataFrame) -> tuple[str, str]:
@@ -589,6 +626,7 @@ class CodaService:
                 "original": json.dumps(original or {}, ensure_ascii=False), "updated_at": time.time()}
 
     def export_job(self, job_id: str) -> bytes:
+        SYS = "ระบบ_"      # คอลัมน์ที่ระบบเติม (คอลัมน์ไม่มีคำนำหน้า = คอลัมน์เดิมจากไฟล์ที่อัปโหลด)
         job = self.store.job(job_id)
         rows = self.store.q("SELECT * FROM rows WHERE job_id=? ORDER BY row_no", (job_id,))
         recs = []
@@ -596,20 +634,20 @@ class CodaService:
             o = json.loads(r["original"] or "{}")
             reasons = "; ".join(REASON_TEXT.get(k, k) for k in json.loads(r["reasons"] or "[]"))
             o.update({
-                "CODA_หมวด": r["chapter"], "CODA_ความมั่นใจหมวด": round(r["chapter_prob"] or 0, 3),
-                "CODA_รหัส3หลักแนะนำ": r["code3"], "CODA_ความน่าจะเป็น": round(r["code3_prob"] or 0, 3),
-                "CODA_รหัส4หลักแนะนำ": r["code4"], "CODA_ชื่อรหัส": r["code4_name"],
-                "CODA_รหัสจากพจนานุกรม": r["dict_code4"], "CODA_สาเหตุพื้นฐานที่อ่านได้": r["underlying"],
-                "CODA_สถานะ": STATUS_TEXT.get(r["status"], r["status"]), "CODA_รหัสสุดท้าย": r["final_code"] or "",
-                "CODA_ที่มาของรหัสสุดท้าย": {"auto": "อัตโนมัติ", "model": "ยืนยันตามที่แนะนำ", "dictionary": "เลือกจากพจนานุกรม",
+                "ระบบ_หมวด": r["chapter"], "ระบบ_ความมั่นใจหมวด": round(r["chapter_prob"] or 0, 3),
+                "ระบบ_รหัส3หลักแนะนำ": r["code3"], "ระบบ_ความน่าจะเป็น": round(r["code3_prob"] or 0, 3),
+                "ระบบ_รหัส4หลักแนะนำ": r["code4"], "ระบบ_ชื่อรหัส": r["code4_name"],
+                "ระบบ_รหัสจากพจนานุกรม": r["dict_code4"], "ระบบ_สาเหตุพื้นฐานที่อ่านได้": r["underlying"],
+                "ระบบ_สถานะ": STATUS_TEXT.get(r["status"], r["status"]), "ระบบ_รหัสสุดท้าย": r["final_code"] or "",
+                "ระบบ_ที่มาของรหัสสุดท้าย": {"auto": "อัตโนมัติ", "model": "ยืนยันตามที่แนะนำ", "dictionary": "เลือกจากพจนานุกรม",
                                             "manual": "เลือกเอง"}.get(r["final_source"] or "", r["final_source"] or ""),
-                "CODA_เหตุผลที่ต้องตรวจ": reasons, "CODA_คำถามถึงแพทย์": r["question"] or "",
+                "ระบบ_เหตุผลที่ต้องตรวจ": reasons, "ระบบ_คำถามถึงแพทย์": r["question"] or "",
             })
             recs.append(o)
         df = pd.DataFrame(recs)
         num = re.compile(r"^-?(0|[1-9]\d*)(\.\d+)?$")
         for col in df.columns:                      # คอลัมน์ตัวเลขจากไฟล์เดิมกลับเป็นตัวเลข (รหัสที่ขึ้นต้นด้วย 0 ยังเป็นข้อความ)
-            if not str(col).startswith("CODA_"):
+            if not str(col).startswith("ระบบ_"):
                 v = df[col].astype(str)
                 if v.ne("").any() and v[v.ne("")].str.match(num).all():
                     df[col] = pd.to_numeric(df[col].replace("", None), errors="coerce")
@@ -620,8 +658,8 @@ class CodaService:
             ws.freeze_panes = "A2"
             from openpyxl.styles import Font, PatternFill
             for cell in ws[1]:
-                cell.font = Font(bold=True, color="FFFFFF" if str(cell.value).startswith("CODA_") else "13262F")
-                if str(cell.value).startswith("CODA_"):
+                cell.font = Font(bold=True, color="FFFFFF" if str(cell.value).startswith("ระบบ_") else "13262F")
+                if str(cell.value).startswith("ระบบ_"):
                     cell.fill = PatternFill("solid", fgColor="0E7490")
             for col in ws.columns:
                 width = max(len(str(c.value or "")) for c in list(col)[:200])
@@ -632,7 +670,7 @@ class CodaService:
                 ("ให้รหัสอัตโนมัติ", c.get("auto", 0)), ("ยืนยันแล้ว", c.get("confirmed", 0)),
                 ("รอตรวจ", c.get("review", 0)), ("รอข้อมูลแพทย์", c.get("asked", 0)), ("อ่านไม่ได้", c.get("empty", 0)),
                 ("เกณฑ์ความมั่นใจหมวด", round(self.pipe.sel["tau_chapter"], 3)),
-                ("หมายเหตุ", "รหัสทั้งหมดเป็นคำแนะนำจากระบบ CODA บุคลากรทางการแพทย์เป็นผู้ตัดสินรหัสสุดท้าย"),
+                ("หมายเหตุ", "รหัสทั้งหมดเป็นคำแนะนำจากระบบ บุคลากรทางการแพทย์เป็นผู้ตัดสินรหัสสุดท้าย"),
                 ("ส่งออกเมื่อ", time.strftime("%Y-%m-%d %H:%M")),
             ], columns=["รายการ", "ค่า"])
             info.to_excel(xw, index=False, sheet_name="สรุป")
